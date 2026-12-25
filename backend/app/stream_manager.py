@@ -94,6 +94,7 @@ class CameraSlotRunner:
             "cone_count": 0,
             "fire_smoke_count": 0,
             "fall_count": 0,
+            "substandard_helmet_count": 0,
             "active_violation_counts": {},
             "frame_width": 1280,
             "frame_height": 720,
@@ -217,6 +218,7 @@ class CameraSlotRunner:
                     "machinery_count": 0,
                     "fire_smoke_count": 0,
                     "fall_count": 0,
+                    "substandard_helmet_count": 0,
                     "active_violation_counts": {},
                 }
             )
@@ -329,6 +331,7 @@ class CameraSlotRunner:
                             "cone_count": analysis.cone_count,
                             "fire_smoke_count": analysis.fire_smoke_count,
                             "fall_count": analysis.fall_count,
+                            "substandard_helmet_count": analysis.substandard_helmet_count,
                             "active_violation_counts": analysis.active_violation_counts,
                             "frame_width": w,
                             "frame_height": h,
@@ -445,6 +448,7 @@ class StreamManager:
         machinery_cnt = sum(td["machinery_count"] for td in running_slots)
         fire_cnt = sum(td["fire_smoke_count"] for td in running_slots)
         fall_cnt = sum(td["fall_count"] for td in running_slots)
+        substandard_helmet_cnt = sum(td.get("substandard_helmet_count", 0) for td in running_slots)
 
         merged_active_viols: dict[str, int] = {}
         for td in running_slots:
@@ -472,6 +476,7 @@ class StreamManager:
             "cone_count": sum(td["cone_count"] for td in running_slots),
             "fire_smoke_count": fire_cnt,
             "fall_count": fall_cnt,
+            "substandard_helmet_count": substandard_helmet_cnt,
             "active_violation_counts": merged_active_viols,
             "frame_width": slot_data[1]["frame_width"],
             "frame_height": slot_data[1]["frame_height"],
@@ -576,7 +581,12 @@ class StreamManager:
         ev: ViolationEvent,
         settings: dict[str, Any],
     ) -> None:
-        composite = SafetyRulesEngine.build_evidence_snapshot(raw_frame, annotated_frame, ev.bbox)
+        composite = SafetyRulesEngine.build_evidence_snapshot(
+            raw_frame,
+            annotated_frame,
+            ev.bbox,
+            focus_bbox=ev.focus_bbox,
+        )
         ts_tag = datetime.now().strftime("%Y%m%d_%H%M%S")
         snap_name = f"vio_c{slot_id}_{ts_tag}_{uuid.uuid4().hex[:6]}.jpg"
         snap_path = SNAPSHOTS_DIR / snap_name
@@ -585,6 +595,12 @@ class StreamManager:
         vlm_enabled = bool(settings.get("vlm_enabled", True))
         init_status = "pending_vlm" if vlm_enabled else "yolo_only"
         default_reg = VIOLATION_META.get(ev.violation_types[0], {}).get("regulation", "QCVN 18:2021/BXD")
+        init_summary = str(ev.metadata.get("sticker_summary_vi", "")).strip()
+        init_rec = (
+            f"Kiểm tra mũ bảo hộ và bổ sung đầy đủ tem dán quy định ({ev.metadata.get('required_labels', 'tem ATLĐ/CR/phản quang')}) trước khi tiếp tục thi công."
+            if "HELMET_MISSING_STICKERS" in ev.violation_types
+            else ""
+        )
 
         record = self.db.create_violation(
             camera_slot=slot_id,
@@ -598,6 +614,8 @@ class StreamManager:
             equipment_code=ev.equipment_code,
             snapshot_file=snap_name,
             voice_alert=ev.voice_alert,
+            vlm_summary=init_summary,
+            vlm_recommendation=init_rec,
             vlm_regulation=default_reg,
         )
 
@@ -605,7 +623,7 @@ class StreamManager:
             self._schedule_broadcast({"type": "violation_pending", "data": record})
             if self._loop and self._loop.is_running():
                 asyncio.run_coroutine_threadsafe(
-                    self._verify_and_alert_async(record["id"], snap_path),
+                    self._verify_and_alert_async(record["id"], snap_path, helmet_context=ev.metadata or None),
                     self._loop,
                 )
         else:
@@ -616,13 +634,26 @@ class StreamManager:
                     self._loop,
                 )
 
-    async def _verify_and_alert_async(self, violation_id: int, snapshot_path: Path) -> None:
+    async def _verify_and_alert_async(
+        self,
+        violation_id: int,
+        snapshot_path: Path,
+        *,
+        helmet_context: dict[str, Any] | None = None,
+    ) -> None:
         sem = self._vlm_semaphore or asyncio.Semaphore(2)
         async with sem:
             record = self.db.get_violation(violation_id)
             if not record:
                 return
             settings = self.db.get_settings()
+            effective_helmet_ctx = dict(helmet_context or {})
+            if "HELMET_MISSING_STICKERS" in (record.get("violation_types") or []) and not effective_helmet_ctx.get(
+                "sticker_summary_vi"
+            ):
+                if record.get("vlm_summary"):
+                    effective_helmet_ctx["sticker_summary_vi"] = record["vlm_summary"]
+
             vlm_res = await self.vlm.verify_violation(
                 image_path=snapshot_path,
                 violation_types=record["violation_types"],
@@ -630,15 +661,23 @@ class StreamManager:
                 camera_name=record["camera_name"],
                 track_id=record["track_id"],
                 equipment_code=record.get("equipment_code", ""),
+                helmet_context=effective_helmet_ctx or None,
                 settings=settings,
             )
 
             if not vlm_res.get("ok"):
+                existing_note = (record.get("vlm_summary") or "").strip()
+                fallback_msg = (
+                    f"{existing_note} | VLM tạm không khả dụng ({vlm_res.get('error', 'lỗi kết nối')}) — sử dụng kết quả phân tích tự động."
+                    if existing_note
+                    else f"VLM tạm không khả dụng ({vlm_res.get('error', 'lỗi kết nối')}) — sử dụng kết quả YOLO."
+                )
                 updated = self.db.update_violation_vlm(
                     violation_id,
                     status="yolo_only",
                     vlm_provider=str(vlm_res.get("provider", "")),
-                    vlm_summary=f"VLM tạm không khả dụng ({vlm_res.get('error', 'lỗi kết nối')}) — sử dụng kết quả YOLO.",
+                    vlm_summary=fallback_msg,
+                    vlm_recommendation=record.get("vlm_recommendation", ""),
                 )
                 if updated:
                     await self.ws_hub.broadcast({"type": "alert_confirmed", "data": updated})
@@ -748,11 +787,22 @@ class StreamManager:
         vlm_enabled = run_vlm and bool(settings.get("vlm_enabled", True))
 
         for ev in analysis.new_events:
-            comp = SafetyRulesEngine.build_evidence_snapshot(frame, analysis.annotated_frame, ev.bbox)
+            comp = SafetyRulesEngine.build_evidence_snapshot(
+                frame,
+                analysis.annotated_frame,
+                ev.bbox,
+                focus_bbox=ev.focus_bbox,
+            )
             vsnap = f"vio_{ts_tag}_{uuid.uuid4().hex[:6]}.jpg"
             vpath = SNAPSHOTS_DIR / vsnap
             cv2.imwrite(str(vpath), comp, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
             default_reg = VIOLATION_META.get(ev.violation_types[0], {}).get("regulation", "QCVN 18:2021/BXD")
+            init_summary = str(ev.metadata.get("sticker_summary_vi", "")).strip()
+            init_rec = (
+                f"Kiểm tra mũ bảo hộ và bổ sung đầy đủ tem dán quy định ({ev.metadata.get('required_labels', 'tem ATLĐ/CR/phản quang')}) trước khi tiếp tục thi công."
+                if "HELMET_MISSING_STICKERS" in ev.violation_types
+                else ""
+            )
             rec = self.db.create_violation(
                 camera_slot=slot_id,
                 camera_name=f"Ảnh kiểm tra ({Path(filename).name})",
@@ -765,15 +815,33 @@ class StreamManager:
                 equipment_code=ev.equipment_code,
                 snapshot_file=vsnap,
                 voice_alert=ev.voice_alert,
+                vlm_summary=init_summary,
+                vlm_recommendation=init_rec,
                 vlm_regulation=default_reg,
             )
             if vlm_enabled:
-                await self._verify_and_alert_async(rec["id"], vpath)
+                await self._verify_and_alert_async(rec["id"], vpath, helmet_context=ev.metadata or None)
                 rec = self.db.get_violation(rec["id"]) or rec
             else:
                 await self.ws_hub.broadcast({"type": "alert_confirmed", "data": rec})
                 await self._dispatch_external_alerts_async(rec["id"])
             created_violations.append(rec)
+
+        helmet_sticker_details = [
+            {
+                "track_id": wk.track_id,
+                "inspectable": wk.helmet_sticker_info.inspectable,
+                "dominant_color_vi": wk.helmet_sticker_info.dominant_color_vi,
+                "detected_count": wk.helmet_sticker_info.detected_count,
+                "required_count": wk.helmet_sticker_info.required_count,
+                "missing_count": wk.helmet_sticker_info.missing_count,
+                "is_compliant": wk.helmet_sticker_info.is_compliant,
+                "method": wk.helmet_sticker_info.method,
+                "summary_vi": wk.helmet_sticker_info.summary_vi,
+            }
+            for wk in analysis.workers
+            if wk.helmet_sticker_info is not None
+        ]
 
         return {
             "annotated_url": f"/snapshots/{out_name}",
@@ -785,6 +853,8 @@ class StreamManager:
             "cone_count": analysis.cone_count,
             "fire_smoke_count": analysis.fire_smoke_count,
             "fall_count": analysis.fall_count,
+            "substandard_helmet_count": analysis.substandard_helmet_count,
+            "helmet_sticker_details": helmet_sticker_details,
             "raw_detections_count": len(detections),
             "violations": created_violations,
         }

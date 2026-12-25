@@ -174,6 +174,7 @@ async def get_health():
         "active_model": manager.detector.model_name,
         "aux_fall_harness_model": settings.get("aux_fall_harness_model") if settings.get("aux_fall_harness_enabled") else None,
         "aux_fire_smoke_model": settings.get("aux_fire_smoke_model") if settings.get("aux_fire_smoke_enabled") else None,
+        "aux_helmet_sticker_model": settings.get("aux_helmet_sticker_model") if settings.get("aux_helmet_sticker_enabled") else None,
         "effective_classes": eff_classes,
         "model_classes": manager.detector.raw_names,
         "ollama": ollama,

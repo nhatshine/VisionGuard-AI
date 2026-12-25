@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from ..config import SEVERITY_RANK, VIOLATION_META
 from .detector import Detection
+from .helmet_inspector import HelmetStickerAnalyzer, HelmetStickerResult
 
 
 def _box_area(b: tuple[float, float, float, float]) -> float:
@@ -231,6 +232,8 @@ class WorkerEvaluation:
     roi_names: list[str] = field(default_factory=list)
     near_machinery: bool = False
     is_fallen: bool = False
+    helmet_bbox: tuple[float, float, float, float] | None = None
+    helmet_sticker_info: HelmetStickerResult | None = None
     status: str = "ok"  # ok | checking | violation
     max_violation_conf: float = 0.0
 
@@ -245,6 +248,8 @@ class ViolationEvent:
     roi_name: str
     voice_alert: str
     equipment_code: str = ""
+    focus_bbox: tuple[float, float, float, float] | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -261,6 +266,7 @@ class FrameAnalysis:
     compliance_rate: float
     new_events: list[ViolationEvent]
     active_violation_counts: dict[str, int]
+    substandard_helmet_count: int = 0
 
 
 class SafetyRulesEngine:
@@ -332,6 +338,8 @@ class SafetyRulesEngine:
             if d.cls_key
             in ("hardhat", "no_hardhat", "vest", "no_vest", "mask", "no_mask", "harness", "no_harness")
         ]
+        yolo_sticker_dets = [d for d in detections if d.cls_key == "helmet_sticker"]
+        yolo_no_sticker_dets = [d for d in detections if d.cls_key == "no_helmet_sticker"]
         fall_boxes = [d for d in detections if d.cls_key == "fall_detected"]
         machinery = [d for d in detections if d.cls_key in ("machinery", "vehicle")]
         cones = [d for d in detections if d.cls_key == "safety_cone"]
@@ -358,6 +366,7 @@ class SafetyRulesEngine:
 
         # 1. Associate PPE & Harness boxes with tracked workers
         worker_item_scores: list[dict[str, float]] = [{} for _ in workers]
+        worker_helmet_boxes: list[tuple[float, float, float, float] | None] = [None for _ in workers]
         unmatched_negative_items: list[Detection] = []
 
         for item in ppe_items:
@@ -373,6 +382,8 @@ class SafetyRulesEngine:
                 prev = worker_item_scores[best_idx].get(item.cls_key, 0.0)
                 if item.confidence > prev:
                     worker_item_scores[best_idx][item.cls_key] = item.confidence
+                    if item.cls_key == "hardhat":
+                        worker_helmet_boxes[best_idx] = item.bbox
             elif item.cls_key in ("no_hardhat", "no_vest", "no_mask", "no_harness") and item.confidence >= max(
                 0.42, float(settings.get("conf_threshold", 0.35))
             ):
@@ -390,6 +401,23 @@ class SafetyRulesEngine:
             tid = item.track_id if item.track_id is not None else (self._virtual_id_counter + len(workers))
             workers.append(WorkerEvaluation(track_id=tid, bbox=(vx1, vy1, vx2, vy2), confidence=item.confidence))
             worker_item_scores.append({item.cls_key: item.confidence})
+            worker_helmet_boxes.append(None)
+
+        # Standalone positive hardhat (close-up helmet photo where no full-body `person` box was detected)
+        if not workers:
+            for item in ppe_items:
+                if item.cls_key != "hardhat":
+                    continue
+                ix1, iy1, ix2, iy2 = item.bbox
+                iw, ih = ix2 - ix1, iy2 - iy1
+                vx1 = max(0.0, ix1 - iw * 0.35)
+                vy1 = max(0.0, iy1 - ih * 0.15)
+                vx2 = min(float(w), ix2 + iw * 0.35)
+                vy2 = min(float(h), iy2 + ih * 1.4)
+                tid = item.track_id if item.track_id is not None else (self._virtual_id_counter + len(workers))
+                workers.append(WorkerEvaluation(track_id=tid, bbox=(vx1, vy1, vx2, vy2), confidence=item.confidence))
+                worker_item_scores.append({"hardhat": item.confidence})
+                worker_helmet_boxes.append(item.bbox)
 
         # Associate Fall-Detected boxes to workers (or create virtual fallen worker if standalone)
         unmatched_falls: list[Detection] = []
@@ -412,6 +440,7 @@ class SafetyRulesEngine:
             tid = (fb.track_id + 70000) if fb.track_id is not None else (75000 + len(workers))
             workers.append(WorkerEvaluation(track_id=tid, bbox=fb.bbox, confidence=fb.confidence, is_fallen=True))
             worker_item_scores.append({"fall_detected": fb.confidence})
+            worker_helmet_boxes.append(None)
 
         # 2. Precompute pixel polygons for enabled ROI zones
         active_zones: list[tuple[dict[str, Any], np.ndarray]] = []
@@ -441,6 +470,13 @@ class SafetyRulesEngine:
 
         # 4. Enabled rule flags
         check_hardhat = bool(settings.get("check_no_hardhat", True))
+        check_helmet_stickers = bool(settings.get("check_helmet_stickers", True))
+        helmet_min_stickers = max(1, int(settings.get("helmet_min_stickers", 2)))
+        helmet_sticker_min_px = max(16, int(settings.get("helmet_sticker_min_px", 36)))
+        helmet_sticker_sensitivity = float(settings.get("helmet_sticker_sensitivity", 0.50))
+        helmet_required_labels = str(
+            settings.get("helmet_required_labels", "Tem huấn luyện ATLĐ, Tem phản quang, Tem kiểm định CR")
+        ).strip()
         check_vest = bool(settings.get("check_no_vest", True))
         check_mask = bool(settings.get("check_no_mask", False))
         check_harness = bool(settings.get("check_no_harness", True))
@@ -463,10 +499,11 @@ class SafetyRulesEngine:
         new_events: list[ViolationEvent] = []
         active_violation_counts: dict[str, int] = {}
 
-        # 5. Evaluate each worker (PPE + Scaffolding Height Harness + Fall + ROI + Machinery Proximity)
-        for wk, scores in zip(workers, worker_item_scores):
+        # 5. Evaluate each worker (PPE + Helmet Sticker Compliance + Scaffolding Height Harness + Fall + ROI + Machinery Proximity)
+        for wk, scores, hbox in zip(workers, worker_item_scores, worker_helmet_boxes):
             self._last_seen[wk.track_id] = now
             wk.ppe_items = sorted(scores.keys())
+            wk.helmet_bbox = hbox
             raw_viols: list[tuple[str, float]] = []
 
             x1, y1, x2, y2 = wk.bbox
@@ -487,14 +524,46 @@ class SafetyRulesEngine:
                         in_scaffolding_zones.append(z["name"])
 
             # Hardhat
+            missing_hardhat = False
             if check_hardhat:
                 pos = scores.get("hardhat", 0.0)
                 neg = scores.get("no_hardhat", 0.0)
                 if model_has_no_hardhat:
                     if neg > 0.0 and neg >= pos:
+                        missing_hardhat = True
                         raw_viols.append(("NO_HARDHAT", neg))
                 elif pos == 0.0 and "fall_detected" not in scores:
+                    missing_hardhat = True
                     raw_viols.append(("NO_HARDHAT", wk.confidence))
+
+            # Helmet safety stickers / labels check (only when wearing a detected hardhat)
+            if check_helmet_stickers and hbox is not None and not missing_hardhat:
+                matched_stickers = [
+                    sd
+                    for sd in yolo_sticker_dets
+                    if _containment(sd.bbox, hbox, expand_top_ratio=0.10, expand_side_ratio=0.10) >= 0.30
+                ]
+                matched_no_sticker_conf = max(
+                    (
+                        ns.confidence
+                        for ns in yolo_no_sticker_dets
+                        if _containment(ns.bbox, hbox, expand_top_ratio=0.12, expand_side_ratio=0.12) >= 0.25
+                        or _iou(ns.bbox, hbox) >= 0.25
+                    ),
+                    default=0.0,
+                )
+                sticker_res = HelmetStickerAnalyzer.analyze(
+                    frame,
+                    hbox,
+                    yolo_stickers=matched_stickers,
+                    yolo_missing_conf=matched_no_sticker_conf,
+                    min_required=helmet_min_stickers,
+                    min_px=helmet_sticker_min_px,
+                    sensitivity=helmet_sticker_sensitivity,
+                )
+                wk.helmet_sticker_info = sticker_res
+                if sticker_res.inspectable and not sticker_res.is_compliant:
+                    raw_viols.append(("HELMET_MISSING_STICKERS", sticker_res.confidence))
 
             # Vest
             if check_vest:
@@ -553,6 +622,7 @@ class SafetyRulesEngine:
 
             all_worker_codes = (
                 "NO_HARDHAT",
+                "HELMET_MISSING_STICKERS",
                 "NO_VEST",
                 "NO_MASK",
                 "NO_HARNESS",
@@ -588,7 +658,26 @@ class SafetyRulesEngine:
             ):
                 sev = self._highest_severity(wk.confirmed_violations)
                 roi_str = ", ".join(wk.roi_names)
-                voice = self._build_default_voice_alert(wk.track_id, wk.confirmed_violations, roi_str)
+                ev_meta: dict[str, Any] = {}
+                focus_box: tuple[float, float, float, float] | None = None
+                if "HELMET_MISSING_STICKERS" in wk.confirmed_violations and wk.helmet_sticker_info is not None:
+                    hsi = wk.helmet_sticker_info
+                    focus_box = wk.helmet_bbox
+                    ev_meta = {
+                        "helmet_color_vi": hsi.dominant_color_vi,
+                        "detected_stickers": hsi.detected_count,
+                        "required_stickers": hsi.required_count,
+                        "missing_stickers": hsi.missing_count,
+                        "sticker_method": hsi.method,
+                        "sticker_summary_vi": hsi.summary_vi,
+                        "required_labels": helmet_required_labels,
+                    }
+                voice = self._build_default_voice_alert(
+                    wk.track_id,
+                    wk.confirmed_violations,
+                    roi_str,
+                    helmet_info=wk.helmet_sticker_info,
+                )
                 new_events.append(
                     ViolationEvent(
                         track_id=wk.track_id,
@@ -598,6 +687,8 @@ class SafetyRulesEngine:
                         confidence=wk.max_violation_conf,
                         roi_name=roi_str,
                         voice_alert=voice,
+                        focus_bbox=focus_box,
+                        metadata=ev_meta,
                     )
                 )
 
@@ -703,6 +794,7 @@ class SafetyRulesEngine:
         compliant_workers = max(0, total_workers - violating_workers)
         compliance_rate = round((compliant_workers / total_workers) * 100.0, 1) if total_workers > 0 else 100.0
         fall_cnt = sum(1 for wk in workers if "FALL_DETECTED" in wk.confirmed_violations or wk.is_fallen)
+        substandard_helmet_cnt = sum(1 for wk in workers if "HELMET_MISSING_STICKERS" in wk.confirmed_violations)
 
         annotated = self.annotate_frame(
             frame,
@@ -731,6 +823,7 @@ class SafetyRulesEngine:
             compliance_rate=compliance_rate,
             new_events=new_events,
             active_violation_counts=active_violation_counts,
+            substandard_helmet_count=substandard_helmet_cnt,
         )
 
     @staticmethod
@@ -746,8 +839,21 @@ class SafetyRulesEngine:
         return best
 
     @staticmethod
-    def _build_default_voice_alert(track_id: int, codes: list[str], roi_name: str) -> str:
-        parts = [VIOLATION_META.get(c, {}).get("voice_vi", c) for c in codes]
+    def _build_default_voice_alert(
+        track_id: int,
+        codes: list[str],
+        roi_name: str,
+        *,
+        helmet_info: HelmetStickerResult | None = None,
+    ) -> str:
+        parts: list[str] = []
+        for c in codes:
+            if c == "HELMET_MISSING_STICKERS" and helmet_info is not None and helmet_info.inspectable:
+                parts.append(
+                    f"đội mũ bảo hộ chỉ có {helmet_info.detected_count} trên {helmet_info.required_count} tem dán, không đủ đảm bảo an toàn"
+                )
+            else:
+                parts.append(VIOLATION_META.get(c, {}).get("voice_vi", c))
         joined = " và ".join(parts)
         loc = f" tại {roi_name}" if roi_name else ""
         return f"Cảnh báo an toàn! Phát hiện công nhân mã {track_id} {joined}{loc}."
@@ -805,6 +911,17 @@ class SafetyRulesEngine:
             is_neg = item.cls_key.startswith("no_")
             color = (60, 60, 235) if is_neg else (80, 210, 100)
             cv2.rectangle(canvas, (x1, y1), (x2, y2), color, 1, cv2.LINE_AA)
+
+        # 4b. Highlight helmet sticker detections & substandard helmets
+        for wk in workers:
+            hsi = wk.helmet_sticker_info
+            if hsi is None or not hsi.inspectable:
+                continue
+            hx1, hy1, hx2, hy2 = (int(v) for v in hsi.helmet_bbox)
+            if "HELMET_MISSING_STICKERS" in wk.confirmed_violations or not hsi.is_compliant:
+                cv2.rectangle(canvas, (hx1, hy1), (hx2, hy2), (0, 140, 255), 2, cv2.LINE_AA)
+            for sx1, sy1, sx2, sy2 in hsi.sticker_boxes:
+                cv2.rectangle(canvas, (int(sx1), int(sy1)), (int(sx2), int(sy2)), (255, 220, 40), 2, cv2.LINE_AA)
 
         # 5. Worker bounding boxes
         for wk in workers:
@@ -869,15 +986,24 @@ class SafetyRulesEngine:
         # Worker tags
         for wk in workers:
             x1, y1 = int(wk.bbox[0]), int(wk.bbox[1])
+            hsi = wk.helmet_sticker_info
             if wk.status == "violation":
-                short_labels = [VIOLATION_META.get(c, {}).get("short_vi", c) for c in wk.confirmed_violations]
+                short_labels = []
+                for c in wk.confirmed_violations:
+                    if c == "HELMET_MISSING_STICKERS" and hsi is not None and hsi.inspectable:
+                        short_labels.append(f"Mũ thiếu tem ({hsi.detected_count}/{hsi.required_count})")
+                    else:
+                        short_labels.append(VIOLATION_META.get(c, {}).get("short_vi", c))
                 txt = f"ID #{wk.track_id} • {', '.join(short_labels)}"
                 bg = (190, 24, 93, 245) if "FALL_DETECTED" in wk.confirmed_violations else (220, 38, 38, 235)
             elif wk.status == "checking":
                 txt = f"ID #{wk.track_id} • Đang kiểm tra..."
                 bg = (217, 119, 6, 225)
             else:
-                txt = f"ID #{wk.track_id} • An toàn"
+                if hsi is not None and hsi.inspectable and hsi.is_compliant:
+                    txt = f"ID #{wk.track_id} • An toàn ({hsi.detected_count}/{hsi.required_count} tem)"
+                else:
+                    txt = f"ID #{wk.track_id} • An toàn"
                 bg = (5, 150, 105, 215)
             draw_pill(x1, max(4, y1 - 26), txt, bg, font_sm)
 
@@ -904,8 +1030,16 @@ class SafetyRulesEngine:
         raw_frame: np.ndarray,
         annotated_frame: np.ndarray,
         target_bbox: tuple[float, float, float, float],
+        *,
+        focus_bbox: tuple[float, float, float, float] | None = None,
     ) -> np.ndarray:
-        """Create composite evidence image: annotated scene + zoomed crop of worker/fire/equipment."""
+        """Create composite evidence image: annotated scene + zoomed crop of worker/fire/equipment.
+
+        When `focus_bbox` is provided (e.g. a safety helmet bbox for sticker verification),
+        the right panel is split vertically into:
+        - TOP: ultra-zoomed close-up of the helmet for crystal-clear sticker inspection
+        - BOTTOM: full worker context crop
+        """
         h, w = raw_frame.shape[:2]
         x1, y1, x2, y2 = (int(v) for v in target_bbox)
         bw, bh = max(1, x2 - x1), max(1, y2 - y1)
@@ -924,11 +1058,46 @@ class SafetyRulesEngine:
         if crop.size == 0:
             return scene_resized
 
+        sep = np.full((target_h, 6, 3), (30, 41, 59), dtype=np.uint8)
+
+        if focus_bbox is not None:
+            fx1, fy1, fx2, fy2 = (int(v) for v in focus_bbox)
+            fbw, fbh = max(1, fx2 - fx1), max(1, fy2 - fy1)
+            fpad_x = max(8, int(fbw * 0.28))
+            fpad_y = max(8, int(fbh * 0.28))
+            hx1 = max(0, fx1 - fpad_x)
+            hy1 = max(0, fy1 - fpad_y)
+            hx2 = min(w, fx2 + fpad_x)
+            hy2 = min(h, fy2 + fpad_y)
+            helmet_crop = raw_frame[hy1:hy2, hx1:hx2]
+            if helmet_crop.size > 0:
+                panel_w = 320
+                top_h = target_h // 2
+                bot_h = target_h - top_h
+
+                def _fit_tile(src: np.ndarray, tw: int, th: int, border_bgr: tuple[int, int, int]) -> np.ndarray:
+                    sh, sw = src.shape[:2]
+                    s = min(tw / float(max(1, sw)), th / float(max(1, sh)))
+                    nw = max(1, min(tw, int(round(sw * s))))
+                    nh = max(1, min(th, int(round(sh * s))))
+                    interp = cv2.INTER_CUBIC if s > 1.0 else cv2.INTER_AREA
+                    resized = cv2.resize(src, (nw, nh), interpolation=interp)
+                    tile = np.full((th, tw, 3), (18, 24, 38), dtype=np.uint8)
+                    ox = (tw - nw) // 2
+                    oy = (th - nh) // 2
+                    tile[oy : oy + nh, ox : ox + nw] = resized
+                    cv2.rectangle(tile, (0, 0), (tw - 1, th - 1), border_bgr, 3)
+                    return tile
+
+                top_tile = _fit_tile(helmet_crop, panel_w, top_h, (0, 165, 255))
+                bot_tile = _fit_tile(crop, panel_w, bot_h, (68, 68, 239))
+                right_panel = np.vstack([top_tile, bot_tile])
+                return np.hstack([scene_resized, sep, right_panel])
+
         ch, cw = crop.shape[:2]
         crop_scale = target_h / float(max(1, ch))
         crop_w = max(140, min(360, int(cw * crop_scale)))
         crop_resized = cv2.resize(crop, (crop_w, target_h), interpolation=cv2.INTER_CUBIC)
 
         cv2.rectangle(crop_resized, (0, 0), (crop_w - 1, target_h - 1), (68, 68, 239), 3)
-        sep = np.full((target_h, 6, 3), (30, 41, 59), dtype=np.uint8)
         return np.hstack([scene_resized, sep, crop_resized])

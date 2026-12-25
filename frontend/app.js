@@ -28,21 +28,33 @@
   const SEVERITY_LABELS = { critical: 'Khẩn cấp', high: 'Cao', medium: 'Trung bình', low: 'Thấp' };
   const CATEGORY_LABELS = { worker_ppe: 'PPE/Vùng cấm', height_fall: 'Ngã cao/Dây đai', fire_smoke: 'Cháy/Khói', equipment: 'Thiết bị' };
   const STATUS_META = {
-    confirmed: { label: '✅ VLM xác nhận', cls: 'badge--confirmed' },
-    false_positive: { label: '🛡️ VLM lọc giả', cls: 'badge--fp' },
-    pending_vlm: { label: '⏳ Đang kiểm chứng', cls: 'badge--pending' },
-    yolo_only: { label: '🎯 YOLO cảnh báo', cls: 'badge--yolo' },
+    confirmed: { label: 'VLM xác nhận', cls: 'badge--confirmed' },
+    false_positive: { label: 'VLM lọc giả', cls: 'badge--fp' },
+    pending_vlm: { label: 'Đang kiểm chứng', cls: 'badge--pending' },
+    yolo_only: { label: 'YOLO cảnh báo', cls: 'badge--yolo' },
   };
   const HEALTH_META = {
     valid: { label: 'Còn hạn', cls: 'badge--ok' },
     expiring_soon: { label: 'Sắp hết hạn', cls: 'badge--medium' },
-    expired: { label: 'QUÁ HẠN', cls: 'badge--critical' },
+    expired: { label: 'Quá hạn', cls: 'badge--critical' },
   };
   const EQ_STATUS = { active: 'Hoạt động', maintenance: 'Bảo trì', suspended: 'Đình chỉ' };
   const INSPECT_META = {
-    pass: { label: '✅ Đạt', cls: 'badge--ok' },
-    warning: { label: '⚠️ Cần khắc phục', cls: 'badge--medium' },
-    fail: { label: '⛔ Không đạt', cls: 'badge--critical' },
+    pass: { label: 'Đạt', cls: 'badge--ok' },
+    warning: { label: 'Cần khắc phục', cls: 'badge--medium' },
+    fail: { label: 'Không đạt', cls: 'badge--critical' },
+  };
+
+  const ICONS = {
+    play: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+    stop: '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
+    radio: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M19.1 4.9c3.9 3.9 3.9 10.3 0 14.2M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><circle cx="12" cy="12" r="2"/></svg>',
+    camera: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    upload: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>',
+    roi: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 8.5 18 21 6 21 2 8.5 12 2"/></svg>',
+    expand: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+    x: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
   };
 
   const esc = (str) => String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -190,7 +202,8 @@
         <header class="cam-head">
           <input type="text" class="cam-name input input-sm" data-cam-name="${sid}" value="${esc(cfg.name || `CAM-0${sid}`)}" aria-label="Tên camera ${sid}" maxlength="60">
           <span class="cam-state" data-cam-state="${sid}">CHỜ</span>
-          <button type="button" class="btn btn-ghost btn-sm" data-cam-focus="${sid}" aria-label="Phóng to camera ${sid}" title="Phóng to / thu nhỏ">⛶</button>
+          <button type="button" class="btn-icon-bare" data-cam-roi="${sid}" aria-label="Vẽ vùng ROI camera ${sid}" title="Vẽ vùng ROI">${ICONS.roi}</button>
+          <button type="button" class="btn-icon-bare" data-cam-focus="${sid}" aria-label="Phóng to camera ${sid}" title="Phóng to / thu nhỏ">${ICONS.expand}</button>
         </header>
         <div class="cam-view">
           <img src="/api/cameras/${sid}/video" alt="Luồng camera ${sid}" data-cam-img="${sid}">
@@ -199,14 +212,15 @@
         </div>
         <footer class="cam-controls">
           <input type="text" class="input input-sm cam-rtsp" data-cam-rtsp="${sid}" value="${esc(rtsp)}" placeholder="rtsp://user:pass@ip:554/stream" aria-label="Địa chỉ RTSP camera ${sid}">
-          <button type="button" class="btn btn-secondary btn-sm" data-cam-start-rtsp="${sid}">📡 RTSP</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-cam-start-sample="${sid}">▶ Mẫu</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-cam-start-webcam="${sid}">📷</button>
-          <label class="btn btn-secondary btn-sm file-btn" title="Tải video lên">📁
-            <input type="file" accept="video/*,.mkv" data-cam-upload="${sid}" hidden>
-          </label>
-          <button type="button" class="btn btn-ghost btn-sm" data-cam-roi="${sid}" title="Vẽ vùng ROI">✏️ ROI</button>
-          <button type="button" class="btn btn-danger btn-sm" data-cam-stop="${sid}" disabled>⏹</button>
+          <div class="cam-btn-group">
+            <button type="button" class="btn btn-secondary btn-xs" data-cam-start-rtsp="${sid}" title="Kết nối luồng RTSP">${ICONS.radio}<span>RTSP</span></button>
+            <button type="button" class="btn btn-secondary btn-xs" data-cam-start-sample="${sid}" title="Chạy video mẫu">${ICONS.play}<span>Mẫu</span></button>
+            <button type="button" class="btn btn-secondary btn-xs" data-cam-start-webcam="${sid}" aria-label="Mở Webcam" title="Mở Webcam">${ICONS.camera}</button>
+            <label class="btn btn-secondary btn-xs file-btn" title="Tải video lên" aria-label="Tải video lên">${ICONS.upload}
+              <input type="file" accept="video/*,.mkv" data-cam-upload="${sid}" hidden>
+            </label>
+            <button type="button" class="btn btn-danger btn-xs" data-cam-stop="${sid}" aria-label="Dừng camera ${sid}" title="Dừng camera" disabled>${ICONS.stop}</button>
+          </div>
         </footer>
       </article>`;
     }).join('');
@@ -216,20 +230,27 @@
   function renderTelemetry(t) {
     state.status = t;
     const running = Boolean(t.running);
+    const activeCount = t.active_cameras || 0;
     const pill = $('#stream-live-pill');
-    pill.textContent = running ? `● ${t.active_cameras || 0}/4 CAMERA` : 'CHỜ NGUỒN';
+    pill.textContent = running ? `TRỰC TIẾP • ${activeCount}/4` : 'CHỜ NGUỒN';
     pill.className = `live-badge ${running ? 'live-badge--active' : ''}`;
     $('#btn-stop-all').disabled = !running;
 
+    const navCamBadge = $('#nav-badge-cams');
+    if (navCamBadge) {
+      navCamBadge.textContent = `${activeCount}/4`;
+      navCamBadge.className = `nav-badge ${running ? 'nav-badge--danger' : ''}`;
+    }
+
     const rate = t.compliance_rate ?? 100;
     $('#kpi-compliance').textContent = `${Math.round(rate)}%`;
-    $('#kpi-compliance').className = `kpi-value ${rate < 80 ? 'kpi-value--danger' : 'kpi-value--ok'}`;
+    $('#kpi-compliance').className = `metric-value ${rate < 80 ? 'metric-value--danger' : 'metric-value--ok'}`;
     $('#kpi-workers').textContent = `${t.total_workers ?? 0} công nhân (${t.violating_workers ?? 0} vi phạm)`;
     const bar = $('#kpi-compliance-bar');
     bar.style.width = `${Math.max(0, Math.min(100, rate))}%`;
     bar.style.backgroundColor = rate < 70 ? 'var(--danger)' : rate < 90 ? 'var(--accent-amber)' : 'var(--ok)';
     $('#kpi-fps').textContent = `${Number(t.fps || 0).toFixed(1)} FPS`;
-    $('#kpi-special-live').textContent = `Trực tiếp: ${t.fall_count ?? 0} ngã • ${t.fire_smoke_count ?? 0} cháy/khói`;
+    $('#kpi-special-live').textContent = `${t.fall_count ?? 0} ngã • ${t.fire_smoke_count ?? 0} cháy/khói`;
     $('#kpi-source').textContent = t.source_label || 'Chưa kết nối nguồn';
 
     for (const sid of SLOTS) {
@@ -237,7 +258,7 @@
       if (!td) continue;
       const st = $(`[data-cam-state="${sid}"]`);
       if (!st) continue;
-      st.textContent = td.running ? `● ${td.fps} FPS` : 'CHỜ';
+      st.textContent = td.running ? `LIVE ${td.fps} FPS` : 'CHỜ';
       st.className = `cam-state ${td.running ? 'cam-state--live' : ''}`;
       const stop = $(`[data-cam-stop="${sid}"]`);
       if (stop) stop.disabled = !td.running;
@@ -245,11 +266,12 @@
       if (chips) {
         const parts = [];
         if (td.running) {
-          parts.push(`<span class="chip">👷 ${td.total_workers}</span>`);
-          if (td.violating_workers) parts.push(`<span class="chip chip--danger">⚠ ${td.violating_workers}</span>`);
-          if (td.machinery_count) parts.push(`<span class="chip chip--warn">🚜 ${td.machinery_count}</span>`);
-          if (td.fall_count) parts.push('<span class="chip chip--crit">🧍‍♂️ NGÃ</span>');
-          if (td.fire_smoke_count) parts.push('<span class="chip chip--crit">🔥 CHÁY/KHÓI</span>');
+          parts.push(`<span class="chip">CN: ${td.total_workers}</span>`);
+          if (td.violating_workers) parts.push(`<span class="chip chip--danger">Vi phạm: ${td.violating_workers}</span>`);
+          if (td.substandard_helmet_count) parts.push(`<span class="chip chip--warn">Thiếu tem: ${td.substandard_helmet_count}</span>`);
+          if (td.machinery_count) parts.push(`<span class="chip chip--warn">TB: ${td.machinery_count}</span>`);
+          if (td.fall_count) parts.push('<span class="chip chip--crit">NGÃ CAO</span>');
+          if (td.fire_smoke_count) parts.push('<span class="chip chip--crit">CHÁY/KHÓI</span>');
         }
         chips.innerHTML = parts.join('');
       }
@@ -260,7 +282,13 @@
   function renderStats() {
     const s = state.stats || {};
     $('#kpi-confirmed').textContent = s.confirmed_violations ?? 0;
-    $('#kpi-unack').textContent = `${s.unacknowledged ?? 0} chưa xử lý`;
+    const unack = s.unacknowledged ?? 0;
+    $('#kpi-unack').textContent = `${unack} chưa xử lý`;
+    const navUnack = $('#nav-badge-unack');
+    if (navUnack) {
+      navUnack.textContent = String(unack);
+      navUnack.hidden = unack <= 0;
+    }
     const sev = s.by_severity || {};
     $('#kpi-sev-breakdown').textContent = `Khẩn cấp: ${sev.critical || 0} • Cao: ${sev.high || 0} • TB: ${sev.medium || 0}`;
     const c = s.by_category || {};
@@ -280,7 +308,7 @@
     }
     list.innerHTML = items.map((v) => {
       const st = STATUS_META[v.status] || { label: v.status, cls: '' };
-      const mod = v.acknowledged ? 'feed-card--ack' : v.status === 'false_positive' ? 'feed-card--fp' : v.status === 'pending_vlm' ? 'feed-card--pending' : '';
+      const mod = v.acknowledged ? 'feed-card--ack' : v.status === 'false_positive' ? 'feed-card--fp' : v.status === 'pending_vlm' ? 'feed-card--pending' : 'feed-card--alert';
       const summary = v.vlm_summary || (v.status === 'pending_vlm' ? 'Đang gửi ảnh cho VLM kiểm chứng...' : 'Nhấp để xem chi tiết.');
       return `
       <article class="feed-card ${mod}" data-violation-id="${v.id}" tabindex="0" role="button" aria-label="Xem sự cố #${v.id}">
@@ -292,7 +320,7 @@
           </div>
           <div class="feed-title">#${v.id} • CAM-0${v.camera_slot} • ${esc(vShort(v.violation_types).join(', '))}</div>
           <div class="feed-summary">${esc(summary)}</div>
-          <div class="muted" style="font-size:.72rem">${fmtTime(v.timestamp)}${v.acknowledged ? ' • ✔ Đã xử lý' : ''}</div>
+          <div class="muted" style="font-size:.72rem">${fmtTime(v.timestamp)}${v.acknowledged ? ' • Đã xử lý' : ''}</div>
         </div>
       </article>`;
     }).join('');
@@ -319,12 +347,12 @@
         <td><div><strong>${esc(vLabels(v.violation_types).join(', '))}</strong></div>
           <div class="muted" style="font-size:.76rem">${esc(CATEGORY_LABELS[v.category] || v.category)} • ID #${v.track_id ?? '-'} • YOLO ${Math.round((v.yolo_confidence || 0) * 100)}%${v.equipment_code ? ` • TB ${esc(v.equipment_code)}` : ''}${v.roi_name ? ` • ${esc(v.roi_name)}` : ''}</div></td>
         <td><span class="badge badge--${esc(v.severity)}">${SEVERITY_LABELS[v.severity] || v.severity}</span></td>
-        <td><span class="badge ${st.cls}">${st.label}</span>${v.acknowledged ? '<div><span class="badge badge--ok" style="margin-top:4px">✔ Đã xử lý</span></div>' : ''}</td>
+        <td><span class="badge ${st.cls}">${st.label}</span>${v.acknowledged ? '<div><span class="badge badge--ok" style="margin-top:4px">Đã xử lý</span></div>' : ''}</td>
         <td style="max-width:340px"><div>${esc(v.vlm_summary || 'Chưa có nhận định VLM')}</div>
-          ${v.vlm_recommendation ? `<div class="muted" style="font-size:.76rem;margin-top:2px">👉 ${esc(v.vlm_recommendation)}</div>` : ''}</td>
-        <td><div style="display:flex;gap:.35rem;flex-wrap:wrap">
+          ${v.vlm_recommendation ? `<div class="muted" style="font-size:.76rem;margin-top:2px">Khuyến nghị: ${esc(v.vlm_recommendation)}</div>` : ''}</td>
+        <td><div style="display:flex;gap:4px;flex-wrap:wrap">
           <button type="button" class="btn btn-secondary btn-sm" data-violation-id="${v.id}">Chi tiết</button>
-          ${!v.acknowledged && v.status !== 'false_positive' ? `<button type="button" class="btn btn-ghost btn-sm" data-ack-id="${v.id}">✔ Xử lý</button>` : ''}
+          ${!v.acknowledged && v.status !== 'false_positive' ? `<button type="button" class="btn btn-ghost btn-sm" data-ack-id="${v.id}">Xử lý</button>` : ''}
         </div></td>
       </tr>`;
     }).join('');
@@ -343,8 +371,8 @@
   // ---------------- WebSocket ----------------
   function connectWs() {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/live`);
-    ws.onopen = () => { const b = $('#badge-ws'); b.innerHTML = '<span class="dot"></span>WS Trực tuyến'; b.className = 'status-pill status-pill--ok'; };
-    ws.onclose = () => { const b = $('#badge-ws'); b.innerHTML = '<span class="dot"></span>WS Mất kết nối'; b.className = 'status-pill status-pill--offline'; setTimeout(connectWs, 2500); };
+    ws.onopen = () => { const b = $('#badge-ws'); b.innerHTML = '<span class="dot"></span><span class="health-text truncate">WS Trực tuyến</span>'; b.className = 'health-row health-row--ok'; };
+    ws.onclose = () => { const b = $('#badge-ws'); b.innerHTML = '<span class="dot"></span><span class="health-text truncate">WS Mất kết nối</span>'; b.className = 'health-row health-row--offline'; setTimeout(connectWs, 2500); };
     ws.onmessage = (ev) => {
       let msg;
       try { msg = JSON.parse(ev.data); } catch { return; }
@@ -362,7 +390,7 @@
 
   function liveAlert(v) {
     const crit = v.severity === 'critical';
-    toast(`🚨 CAM-0${v.camera_slot}: ${vLabels(v.violation_types).join(', ')}`, 'danger');
+    toast(`CAM-0${v.camera_slot}: ${vLabels(v.violation_types).join(', ')}`, 'danger');
     siren(v.severity);
     speak(v.voice_alert || `Cảnh báo an toàn! ${vLabels(v.violation_types).join(', ')}.`);
     const cell = $(`.cam-cell[data-slot="${v.camera_slot}"]`);
@@ -430,16 +458,16 @@
   function renderZones() {
     const wrap = $('#zones-list');
     if (!state.zones.length) {
-      wrap.innerHTML = '<span class="muted">Chưa có vùng ROI. Bấm ✏️ ROI trên một camera để khoanh vùng cấm / giàn giáo.</span>';
+      wrap.innerHTML = '<span class="muted">Chưa có vùng ROI. Bấm nút đa giác trên thanh tiêu đề camera để khoanh vùng cấm / giàn giáo.</span>';
       return;
     }
     wrap.innerHTML = state.zones.map((z) => {
       const tl = state.meta.zone_type_meta?.[z.zone_type]?.label_vi || z.zone_type;
       return `<div class="zone-chip"><span class="zone-dot" style="background:${esc(z.color)}"></span>
-        <label style="display:flex;align-items:center;gap:.35rem;cursor:pointer">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
           <input type="checkbox" data-toggle-zone="${z.id}" ${z.enabled ? 'checked' : ''}>
           <strong>${esc(z.name)}</strong><span class="muted">CAM-0${z.camera_slot} • ${esc(tl)}</span></label>
-        <button type="button" data-delete-zone="${z.id}" aria-label="Xóa vùng ${esc(z.name)}">✕</button></div>`;
+        <button type="button" data-delete-zone="${z.id}" aria-label="Xóa vùng ${esc(z.name)}">${ICONS.x}</button></div>`;
     }).join('');
   }
 
@@ -461,7 +489,13 @@
     $('#eq-kpi-total').textContent = s.total_equipment ?? 0;
     $('#eq-kpi-valid').textContent = `${s.active_valid ?? 0} hợp lệ`;
     $('#eq-kpi-expiring').textContent = s.expiring_soon ?? 0;
-    $('#eq-kpi-expired').textContent = s.expired ?? 0;
+    const expired = s.expired ?? 0;
+    $('#eq-kpi-expired').textContent = expired;
+    const navExp = $('#nav-badge-expired');
+    if (navExp) {
+      navExp.textContent = String(expired);
+      navExp.hidden = expired <= 0;
+    }
     $('#eq-kpi-maint').textContent = `${s.maintenance_or_suspended ?? 0} bảo trì/đình chỉ`;
     $('#eq-kpi-viol').textContent = s.equipment_violations ?? 0;
     $('#eq-kpi-insp').textContent = `${s.total_inspections ?? 0} phiếu kiểm tra`;
@@ -476,15 +510,15 @@
         const c = cats[e.category] || {};
         return `<tr>
           <th><div>${esc(e.code)}</div><div class="muted" style="font-size:.76rem">${esc(e.name)}</div><div class="muted" style="font-size:.72rem">${esc(e.serial_or_plate)}</div></th>
-          <td>${c.icon || ''} ${esc(c.label_vi || e.category)}</td>
+          <td>${esc(c.label_vi || e.category)}</td>
           <td>CAM-0${e.camera_slot}${state.status.slots?.[e.camera_slot]?.machinery_count ? ' <span class="badge badge--high">đang hoạt động</span>' : ''}</td>
           <td><div>${esc(e.operator_name || '--')}</div><div class="muted" style="font-size:.72rem">${esc(e.operator_cert)}</div></td>
           <td><div>${esc(e.next_inspection_date)}</div><div class="muted" style="font-size:.72rem">${days}</div></td>
           <td><span class="badge ${h.cls}">${h.label}</span> <span class="badge badge--low">${EQ_STATUS[e.status] || e.status}</span>
             ${e.notes ? `<div class="muted" style="font-size:.72rem;margin-top:2px">${esc(e.notes)}</div>` : ''}</td>
-          <td><div style="display:flex;gap:.35rem;flex-wrap:wrap">
+          <td><div style="display:flex;gap:4px;flex-wrap:wrap">
             <button type="button" class="btn btn-secondary btn-sm" data-edit-equipment="${e.id}">Sửa</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-delete-equipment="${e.id}" aria-label="Xóa ${esc(e.code)}">🗑</button></div></td></tr>`;
+            <button type="button" class="btn btn-ghost btn-sm btn-icon" data-delete-equipment="${e.id}" aria-label="Xóa ${esc(e.code)}" title="Xóa">${ICONS.trash}</button></div></td></tr>`;
       }).join('');
     }
 
@@ -532,7 +566,7 @@
     const e = id ? state.equipment.find((x) => x.id === id) : null;
     $('#equipment-dialog-title').textContent = e ? `Sửa thiết bị ${e.code}` : 'Thêm thiết bị';
     const cats = state.meta.equipment_category_meta || {};
-    $('#eq-category').innerHTML = Object.entries(cats).map(([k, v]) => `<option value="${k}">${v.icon} ${esc(v.label_vi)}</option>`).join('');
+    $('#eq-category').innerHTML = Object.entries(cats).map(([k, v]) => `<option value="${k}">${esc(v.label_vi)}</option>`).join('');
     const today = new Date().toISOString().slice(0, 10);
     const set = (sel, v) => { $(sel).value = v ?? ''; };
     set('#eq-code', e?.code); set('#eq-name', e?.name); set('#eq-category', e?.category || 'excavator');
@@ -597,17 +631,17 @@
           <div class="incident-box"><h4>Khuyến nghị</h4><div>${esc(v.vlm_recommendation || 'Nhắc nhở và khắc phục tại hiện trường.')}</div></div>
           <div class="incident-box"><h4>Quy chuẩn</h4><div>${esc(v.vlm_regulation || 'QCVN 18:2021/BXD')}</div></div>
         </div>
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem">
-          <div style="display:flex;gap:.45rem;flex-wrap:wrap">
-            <button type="button" class="btn btn-secondary" id="btn-modal-reverify">🧠 Phân tích lại VLM</button>
-            <button type="button" class="btn btn-ghost" id="btn-modal-speak">🔊 Đọc cảnh báo</button></div>
-          <div style="display:flex;gap:.45rem">
-            ${!v.acknowledged ? '<button type="button" class="btn btn-primary" id="btn-modal-ack">✔ Xác nhận đã xử lý</button>' : '<span class="badge badge--ok">✔ Đã xử lý</span>'}
-            <button type="button" class="btn btn-ghost" data-close-dialog="incident-dialog">Đóng</button></div></div>`;
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-reverify">Phân tích lại VLM</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-modal-speak">Đọc cảnh báo</button></div>
+          <div style="display:flex;gap:6px;align-items:center">
+            ${!v.acknowledged ? '<button type="button" class="btn btn-primary btn-sm" id="btn-modal-ack">Xác nhận đã xử lý</button>' : '<span class="badge badge--ok">Đã xử lý</span>'}
+            <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="incident-dialog">Đóng</button></div></div>`;
       $('#btn-modal-reverify').onclick = async (e) => {
-        e.target.disabled = true; e.target.textContent = '⏳ Đang gọi VLM...';
+        e.target.disabled = true; e.target.textContent = 'Đang gọi VLM...';
         try { upsertViolation(await api(`/api/violations/${id}/reverify`, { method: 'POST' })); openIncident(id); toast('Đã phân tích lại.', 'ok'); }
-        catch (err) { toast(`Lỗi VLM: ${err.message}`, 'danger'); e.target.disabled = false; e.target.textContent = '🧠 Phân tích lại VLM'; }
+        catch (err) { toast(`Lỗi VLM: ${err.message}`, 'danger'); e.target.disabled = false; e.target.textContent = 'Phân tích lại VLM'; }
       };
       $('#btn-modal-speak').onclick = () => { state.lastSpokenAt = 0; speak(v.voice_alert || v.vlm_summary); };
       const ack = $('#btn-modal-ack');
@@ -631,22 +665,33 @@
   }
 
   // ---------------- Settings ----------------
-  function modelOptions(sel, current) {
-    sel.innerHTML = (state.meta.models || []).map((m) => `<option value="${esc(m.name)}">${esc(m.name)} (${m.size_mb} MB)</option>`).join('');
-    sel.value = current;
+  function modelOptions(sel, current, optionalEmptyLabel = '') {
+    const opts = [];
+    if (optionalEmptyLabel) opts.push(`<option value="">${esc(optionalEmptyLabel)}</option>`);
+    for (const m of (state.meta.models || [])) {
+      opts.push(`<option value="${esc(m.name)}">${esc(m.name)} (${m.size_mb} MB)</option>`);
+    }
+    sel.innerHTML = opts.join('');
+    sel.value = current || '';
   }
 
   function fillSettings(s, ollama) {
     modelOptions($('#set-yolo-model'), s.yolo_model);
     modelOptions($('#set-aux-fall-model'), s.aux_fall_harness_model);
     modelOptions($('#set-aux-fire-model'), s.aux_fire_smoke_model);
+    modelOptions($('#set-aux-helmet-sticker-model'), s.aux_helmet_sticker_enabled ? s.aux_helmet_sticker_model : '', 'Tự động (CV + VLM tích hợp)');
     if (ollama?.models?.length) $('#ollama-models-datalist').innerHTML = ollama.models.map((m) => `<option value="${esc(m.name)}">${esc(m.name)} (${m.size_gb} GB)</option>`).join('');
     const v = (id, val) => { $(id).value = val ?? ''; };
     const c = (id, val) => { $(id).checked = Boolean(val); };
     v('#set-site-name', s.site_name); v('#set-conf', s.conf_threshold); v('#set-fire-conf', s.fire_conf_threshold);
     v('#set-hyst-win', s.hysteresis_window); v('#set-hyst-hits', s.hysteresis_min_hits);
     v('#set-cooldown', s.alert_cooldown_sec); v('#set-mach-buf', s.machinery_buffer_ratio);
-    c('#set-chk-hardhat', s.check_no_hardhat); c('#set-chk-vest', s.check_no_vest); c('#set-chk-mask', s.check_no_mask);
+    c('#set-chk-hardhat', s.check_no_hardhat); c('#set-chk-helmet-stickers', s.check_helmet_stickers);
+    v('#set-helmet-min-stickers', s.helmet_min_stickers ?? 2);
+    v('#set-helmet-min-px', s.helmet_sticker_min_px ?? 36);
+    v('#set-helmet-sensitivity', s.helmet_sticker_sensitivity ?? 0.50);
+    v('#set-helmet-required-labels', s.helmet_required_labels || 'Tem huấn luyện ATLĐ, Tem phản quang, Tem kiểm định CR');
+    c('#set-chk-vest', s.check_no_vest); c('#set-chk-mask', s.check_no_mask);
     c('#set-chk-harness', s.check_no_harness); c('#set-chk-fall', s.check_fall_detected); c('#set-chk-fire', s.check_fire_smoke);
     c('#set-chk-roi', s.check_roi_intrusion); c('#set-chk-machinery', s.check_machinery_proximity);
     c('#set-chk-eq-unsafe', s.check_equipment_unsafe_op); c('#set-chk-eq-barricade', s.check_equipment_barricade);
@@ -675,10 +720,17 @@
     return {
       site_name: t('#set-site-name'), yolo_model: t('#set-yolo-model'),
       aux_fall_harness_model: t('#set-aux-fall-model'), aux_fire_smoke_model: t('#set-aux-fire-model'),
+      aux_helmet_sticker_enabled: Boolean(t('#set-aux-helmet-sticker-model')),
+      aux_helmet_sticker_model: t('#set-aux-helmet-sticker-model'),
       conf_threshold: n('#set-conf'), fire_conf_threshold: n('#set-fire-conf'),
       hysteresis_window: Math.round(n('#set-hyst-win')), hysteresis_min_hits: Math.round(n('#set-hyst-hits')),
       alert_cooldown_sec: Math.round(n('#set-cooldown')), machinery_buffer_ratio: n('#set-mach-buf'),
-      check_no_hardhat: k('#set-chk-hardhat'), check_no_vest: k('#set-chk-vest'), check_no_mask: k('#set-chk-mask'),
+      check_no_hardhat: k('#set-chk-hardhat'), check_helmet_stickers: k('#set-chk-helmet-stickers'),
+      helmet_min_stickers: Math.round(n('#set-helmet-min-stickers') || 2),
+      helmet_sticker_min_px: Math.round(n('#set-helmet-min-px') || 36),
+      helmet_sticker_sensitivity: n('#set-helmet-sensitivity') || 0.50,
+      helmet_required_labels: t('#set-helmet-required-labels'),
+      check_no_vest: k('#set-chk-vest'), check_no_mask: k('#set-chk-mask'),
       check_no_harness: k('#set-chk-harness'), check_fall_detected: k('#set-chk-fall'), check_fire_smoke: k('#set-chk-fire'),
       check_roi_intrusion: k('#set-chk-roi'), check_machinery_proximity: k('#set-chk-machinery'),
       check_equipment_unsafe_op: k('#set-chk-eq-unsafe'), check_equipment_barricade: k('#set-chk-eq-barricade'),
@@ -696,22 +748,23 @@
   }
 
   function renderHealth(h) {
-    const gpu = $('#badge-gpu');
+    const setHealth = (el, text, level) => {
+      if (!el) return;
+      el.innerHTML = `<span class="dot"></span><span class="health-text truncate">${esc(text)}</span>`;
+      el.className = `health-row ${level ? `health-row--${level}` : ''}`;
+      el.title = text;
+    };
     const cuda = (h.device || '').startsWith('cuda');
-    gpu.textContent = cuda ? `GPU: ${(h.gpu_name || 'CUDA').replace('NVIDIA ', '').slice(0, 26)}` : 'Thiết bị: CPU';
-    gpu.className = `status-pill ${cuda ? 'status-pill--ok' : 'status-pill--warn'}`;
-    const extra = [h.aux_fall_harness_model && 'Ngã/Đai', h.aux_fire_smoke_model && 'Cháy/Khói'].filter(Boolean).join(' + ');
-    $('#badge-model').textContent = `YOLO: ${h.active_model || '--'}${extra ? ` + ${extra}` : ''}`;
-    $('#badge-model').className = 'status-pill status-pill--ok';
-    const vb = $('#badge-vlm');
+    setHealth($('#badge-gpu'), cuda ? `GPU: ${(h.gpu_name || 'CUDA').replace('NVIDIA ', '').slice(0, 24)}` : 'Thiết bị: CPU', cuda ? 'ok' : 'warn');
+    const extra = [h.aux_fall_harness_model && 'Ngã/Đai', h.aux_fire_smoke_model && 'Cháy/Khói', h.aux_helmet_sticker_model && 'Tem mũ'].filter(Boolean).join(' + ');
+    setHealth($('#badge-model'), `YOLO: ${h.active_model || '--'}${extra ? ` + ${extra}` : ''}`, 'ok');
     const p = state.settings.vlm_provider || 'ollama';
-    if (!state.settings.vlm_enabled) { vb.textContent = 'VLM: Tắt'; vb.className = 'status-pill'; }
+    if (!state.settings.vlm_enabled) { setHealth($('#badge-vlm'), 'VLM: Tắt', ''); }
     else if (p === 'ollama') {
       const ok = Boolean(h.ollama?.online);
-      vb.textContent = ok ? `VLM: Ollama (${state.settings.ollama_model})` : 'VLM: Ollama ngoại tuyến';
-      vb.className = `status-pill ${ok ? 'status-pill--ok' : 'status-pill--offline'}`;
-    } else { vb.textContent = `VLM: ${p.toUpperCase()}`; vb.className = 'status-pill status-pill--ok'; }
-    if (state.settings.site_name) $('#site-subtitle').textContent = `${state.settings.site_name} • YOLO + VLM`;
+      setHealth($('#badge-vlm'), ok ? `VLM: ${state.settings.ollama_model}` : 'VLM: Ollama ngoại tuyến', ok ? 'ok' : 'offline');
+    } else { setHealth($('#badge-vlm'), `VLM: ${p.toUpperCase()}`, 'ok'); }
+    if (state.settings.site_name) $('#site-subtitle').textContent = state.settings.site_name;
   }
 
   // ---------------- Camera actions ----------------
@@ -724,7 +777,13 @@
   }
 
   async function analyzeImageResult(res, label) {
-    $('#image-result-text').textContent = `📷 ${label}: ${res.total_workers} công nhân • ${res.violating_workers} vi phạm • Tuân thủ ${res.compliance_rate}% • ${res.machinery_count} thiết bị • ${res.fire_smoke_count} cháy/khói • ${res.fall_count} ngã`;
+    const inspectedHelmets = (res.helmet_sticker_details || []).filter((h) => h.inspectable);
+    const helmetPart = res.substandard_helmet_count
+      ? ` • ${res.substandard_helmet_count} mũ thiếu tem`
+      : inspectedHelmets.length
+        ? ` • ${inspectedHelmets.length} mũ đủ tem`
+        : '';
+    $('#image-result-text').textContent = `Ảnh ${label}: ${res.total_workers} công nhân • ${res.violating_workers} vi phạm${helmetPart} • Tuân thủ ${res.compliance_rate}% • ${res.machinery_count} thiết bị • ${res.fire_smoke_count} cháy/khói • ${res.fall_count} ngã`;
     $('#image-result-bar').hidden = false;
     if (res.violations?.length) { res.violations.forEach(upsertViolation); toast(`Phát hiện ${res.violations.length} sự cố trên ảnh.`, 'danger'); }
     else toast(`Ảnh ${label}: không phát hiện vi phạm.`, 'ok');
@@ -732,6 +791,32 @@
 
   function bindEvents() {
     window.addEventListener('resize', resizeCanvases);
+
+    // Sidebar collapse (desktop) & slide-over drawer (mobile)
+    const shell = $('#app-shell');
+    const sidebar = $('#sidebar');
+    const backdrop = $('#sidebar-backdrop');
+    const isMobile = () => window.matchMedia('(max-width: 960px)').matches;
+    const closeMobileSidebar = () => {
+      sidebar.classList.remove('is-mobile-open');
+      backdrop.hidden = true;
+    };
+    if (localStorage.getItem('safesite_sidebar_collapsed') === '1') {
+      shell.classList.add('is-collapsed');
+    }
+    $('#btn-toggle-sidebar').addEventListener('click', () => {
+      if (isMobile()) {
+        const open = !sidebar.classList.contains('is-mobile-open');
+        sidebar.classList.toggle('is-mobile-open', open);
+        backdrop.hidden = !open;
+      } else {
+        const collapsed = shell.classList.toggle('is-collapsed');
+        localStorage.setItem('safesite_sidebar_collapsed', collapsed ? '1' : '0');
+        setTimeout(resizeCanvases, 210);
+      }
+    });
+    $('#btn-close-sidebar').addEventListener('click', closeMobileSidebar);
+    backdrop.addEventListener('click', closeMobileSidebar);
 
     $('#btn-theme-toggle').addEventListener('click', () => {
       const r = document.documentElement;
@@ -744,32 +829,39 @@
     $('#btn-toggle-audio').addEventListener('click', (e) => {
       state.audioEnabled = !state.audioEnabled;
       e.currentTarget.setAttribute('aria-pressed', String(state.audioEnabled));
-      e.currentTarget.textContent = state.audioEnabled ? '🔊 Loa: Bật' : '🔇 Loa: Tắt';
+      const lbl = $('#audio-btn-label');
+      if (lbl) lbl.textContent = state.audioEnabled ? 'Loa: Bật' : 'Loa: Tắt';
     });
     $('#btn-test-voice').addEventListener('click', () => { state.lastSpokenAt = 0; siren('high'); speak('Cảnh báo an toàn! Hệ thống SafeSite AI đang hoạt động bình thường.'); });
 
-    // main tabs
+    // main navigation tabs
     const tabs = $$('.main-tab');
     const selectTab = (btn, focus = false) => {
       tabs.forEach((t) => {
         const on = t === btn;
         t.setAttribute('aria-selected', String(on));
-        t.toggleAttribute('focusgroupstart', on);
         const panel = document.getElementById(t.dataset.mainTab);
-        panel.hidden = !on;
+        if (panel) panel.hidden = !on;
       });
+      if (btn.dataset.pageTitle) $('#active-page-title').textContent = btn.dataset.pageTitle;
       if (focus) btn.focus();
+      closeMobileSidebar();
       if (btn.dataset.mainTab === 'panel-equipment') loadEquipment();
-      else resizeCanvases();
+      else if (btn.dataset.mainTab === 'panel-monitor') setTimeout(resizeCanvases, 40);
     };
     tabs.forEach((t, i) => {
       t.addEventListener('click', () => selectTab(t));
       t.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
           e.preventDefault();
-          selectTab(tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length], true);
+          const next = e.key === 'ArrowDown' || e.key === 'ArrowRight';
+          selectTab(tabs[(i + (next ? 1 : tabs.length - 1)) % tabs.length], true);
         }
       });
+    });
+    $('#btn-jump-history')?.addEventListener('click', () => {
+      const histBtn = $('#tab-history');
+      if (histBtn) selectTab(histBtn);
     });
 
     $('#btn-start-grid').addEventListener('click', async () => {
@@ -962,16 +1054,17 @@
   async function boot() {
     initDialogs();
     try {
-      const [meta, settings, health, zones, vio] = await Promise.all([
-        api('/api/meta'), api('/api/settings'), api('/api/health'), api('/api/zones'), api('/api/violations?limit=60'),
+      const [meta, settings, health, zones, vio, eq] = await Promise.all([
+        api('/api/meta'), api('/api/settings'), api('/api/health'), api('/api/zones'), api('/api/violations?limit=60'), api('/api/equipment'),
       ]);
       state.meta = meta; state.settings = settings; state.zones = zones.zones || [];
       state.violations = vio.violations || []; state.stats = vio.stats || {};
+      state.equipment = eq.equipment || []; state.eqSummary = eq.summary || {}; state.inspections = eq.inspections || [];
       buildGrid();
       bindEvents();
       initAriaValidation();
       renderHealth(health); renderTelemetry(health.stream || {});
-      renderStats(); renderZones(); renderFeed(); renderTable();
+      renderStats(); renderZones(); renderFeed(); renderTable(); renderEquipment();
       fillSettings(settings, health.ollama);
     } catch (e) { toast(`Lỗi khởi tạo: ${e.message}`, 'danger'); }
     connectWs();

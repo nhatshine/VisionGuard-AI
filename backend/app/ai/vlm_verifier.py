@@ -50,23 +50,52 @@ def _build_verification_prompt(
     camera_name: str,
     track_id: int | None,
     equipment_code: str = "",
+    helmet_context: dict[str, Any] | None = None,
 ) -> str:
     labels = [VIOLATION_META.get(c, {}).get("label_vi", c) for c in violation_types]
     regs = [VIOLATION_META.get(c, {}).get("regulation", "") for c in violation_types]
     roi_line = f"- Vùng nguy hiểm / Giàn giáo liên quan: {roi_name}\n" if roi_name else ""
     eq_line = f"- Mã thiết bị liên quan: {equipment_code}\n" if equipment_code else ""
+    has_helmet_sticker_issue = "HELMET_MISSING_STICKERS" in violation_types
+
+    helmet_block = ""
+    helmet_json_extra = ""
+    if has_helmet_sticker_issue:
+        hc = helmet_context or {}
+        req_cnt = hc.get("required_stickers", 2)
+        det_cnt = hc.get("detected_stickers")
+        req_labels = hc.get("required_labels") or "Tem huấn luyện ATLĐ, Tem phản quang, Tem kiểm định CR"
+        cv_note = hc.get("sticker_summary_vi") or (
+            f"Bộ phân tích ảnh sơ bộ đếm được {det_cnt}/{req_cnt} tem" if det_cnt is not None else ""
+        )
+        helmet_block = (
+            "- CHÍNH SÁCH TEM MŨ BẢO HỘ CÔNG TRƯỜNG:\n"
+            f"  + Yêu cầu tối thiểu: {req_cnt} tem dán rõ ràng trên mũ ({req_labels}).\n"
+            f"  + Kết quả quét sơ bộ: {cv_note or 'Nghi ngờ thiếu tem trên mũ bảo hộ'}.\n"
+            "  + LƯU Ý QUAN TRỌNG: Ô PHÍA TRÊN BÊN PHẢI của ảnh là ảnh phóng to CẬN CẢNH CHIẾC MŨ BẢO HỘ. "
+            "Hãy quan sát thật kỹ bề mặt mũ trong ô cận cảnh này: đếm số tem/nhãn/dải phản quang thực tế nhìn thấy, "
+            "kiểm tra tem có bị thiếu, bong tróc, mờ mất thông tin hoặc mũ trơn không có tem hay không. "
+            "Chỉ trả về confirmed=true nếu thấy rõ mũ KHÔNG ĐỦ số tem quy định; nếu thực tế mũ có đủ tem HOẶC góc chụp/ảnh quá mờ/lóa không thể xác định được bề mặt mũ thì trả về confirmed=false.\n"
+        )
+        helmet_json_extra = (
+            '  "helmet_stickers_found": số nguyên (số lượng tem/dải phản quang thực tế nhìn thấy trên mũ),\n'
+            '  "helmet_missing_labels": ["Tên loại tem còn thiếu 1", "Tên loại tem còn thiếu 2"],\n'
+        )
+
     return (
         "Bạn là Kỹ sư Giám sát An toàn Lao động & Thiết bị Công trường (HSE) giàu kinh nghiệm tại Việt Nam, "
-        "am hiểu QCVN 18:2021/BXD, QCVN 23:2014/BLĐTBXH (làm việc trên cao), QCVN 06:2022/BXD (PCCC) và Nghị định 44/2016/NĐ-CP.\n"
+        "am hiểu QCVN 18:2021/BXD, QCVN 06:2012/BLĐTBXH (mũ bảo hộ công nghiệp), QCVN 23:2014/BLĐTBXH (làm việc trên cao), "
+        "QCVN 06:2022/BXD (PCCC) và Nghị định 44/2016/NĐ-CP.\n"
         "Ảnh đính kèm gồm 2 phần: BÊN TRÁI là toàn cảnh camera công trường có khung đánh dấu từ YOLO; "
-        "BÊN PHẢI là ảnh phóng to vùng nghi ngờ (công nhân, giàn giáo, đám cháy/khói hoặc thiết bị thi công).\n"
+        "BÊN PHẢI là ảnh phóng to vùng nghi ngờ (riêng với cảnh báo thiếu tem mũ, GÓC TRÊN BÊN PHẢI là cận cảnh mũ bảo hộ, GÓC DƯỚI BÊN PHẢI là toàn thân công nhân).\n"
         f"- Camera: {camera_name}\n"
         f"- Mã theo dõi (Track ID): {track_id}\n"
-        f"- Cảnh báo từ YOLO: {', '.join(labels)} ({', '.join(violation_types)})\n"
-        f"{roi_line}{eq_line}"
+        f"- Cảnh báo từ hệ thống: {', '.join(labels)} ({', '.join(violation_types)})\n"
+        f"{roi_line}{eq_line}{helmet_block}"
         f"- Tham chiếu quy chuẩn: {'; '.join(regs)}\n\n"
         "NHIỆM VỤ: Quan sát kỹ ảnh phóng to bên phải và bối cảnh bên trái để KIỂM CHỨNG:\n"
         "- Với PPE / Dây đai an toàn (NO_HARDHAT, NO_VEST, NO_HARNESS): kiểm tra công nhân có thực sự thiếu mũ, áo phản quang hoặc dây đai an toàn trên cao không.\n"
+        "- Với Mũ thiếu tem an toàn (HELMET_MISSING_STICKERS): đếm kỹ tem dán/tem phản quang/tem kiểm định CR/tem huấn luyện trên bề mặt mũ ở ảnh cận cảnh góc trên bên phải; phân biệt rõ mũ trơn thiếu tem với ảnh mờ/che khuất.\n"
         "- Với Ngã giàn giáo (FALL_DETECTED): kiểm tra người trong ảnh có thực sự bị ngã/nằm bất thường hay chỉ đang cúi/ngồi làm việc bình thường.\n"
         "- Với Cháy / Khói (FIRE_DETECTED, SMOKE_DETECTED): kiểm tra có đúng ngọn lửa/khói nguy hiểm hay chỉ là ánh đèn/áo màu cam/bụi nhẹ.\n"
         "- Với An toàn Thiết bị (MACHINERY_PROXIMITY, EQUIPMENT_NO_BARRICADE, EQUIPMENT_UNSAFE_OP): đánh giá mức độ nguy hiểm quanh máy móc/xe cơ giới.\n\n"
@@ -75,7 +104,8 @@ def _build_verification_prompt(
         '  "confirmed": true hoặc false,\n'
         '  "severity": "critical" | "high" | "medium" | "low",\n'
         '  "confidence": số thực từ 0.0 đến 1.0,\n'
-        '  "summary_vi": "Mô tả ngắn gọn 1-2 câu bằng tiếng Việt về hiện trạng quan sát thực tế",\n'
+        f"{helmet_json_extra}"
+        '  "summary_vi": "Mô tả ngắn gọn 1-2 câu bằng tiếng Việt về hiện trạng quan sát thực tế (nêu rõ số tem thấy trên mũ nếu là lỗi tem mũ)",\n'
         '  "recommendation_vi": "Hành động ứng phó / chấn chỉnh ngay lập tức cho giám sát viên công trường",\n'
         '  "regulation_ref": "Điều khoản QCVN 18:2021/BXD hoặc quy định ATLĐ/PCCC/Thiết bị phù hợp",\n'
         '  "voice_alert_vi": "Câu cảnh báo ngắn dưới 20 từ bằng tiếng Việt để phát loa công trường ngay"\n'
@@ -195,18 +225,27 @@ class VLMVerifier:
         track_id: int | None,
         settings: dict[str, Any],
         equipment_code: str = "",
+        helmet_context: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         provider = str(settings.get("vlm_provider", "ollama")).lower()
         if not image_path.exists():
             return {"ok": False, "error": "Snapshot image not found", "provider": provider}
 
         img_b64 = base64.b64encode(image_path.read_bytes()).decode("ascii")
+        effective_helmet_ctx = dict(helmet_context or {})
+        if "HELMET_MISSING_STICKERS" in violation_types:
+            effective_helmet_ctx.setdefault("required_stickers", int(settings.get("helmet_min_stickers", 2)))
+            effective_helmet_ctx.setdefault(
+                "required_labels",
+                str(settings.get("helmet_required_labels", "Tem huấn luyện ATLĐ, Tem phản quang, Tem kiểm định CR")),
+            )
         prompt = _build_verification_prompt(
             violation_types=violation_types,
             roi_name=roi_name,
             camera_name=camera_name,
             track_id=track_id,
             equipment_code=equipment_code,
+            helmet_context=effective_helmet_ctx or None,
         )
 
         try:
@@ -230,6 +269,13 @@ class VLMVerifier:
             if sev not in ("critical", "high", "medium", "low"):
                 sev = None
 
+            summary_vi = str(parsed.get("summary_vi", "")).strip()
+            missing_labels = parsed.get("helmet_missing_labels")
+            if isinstance(missing_labels, list) and missing_labels:
+                clean_missing = [str(x).strip() for x in missing_labels if str(x).strip()]
+                if clean_missing and "thiếu" not in summary_vi.lower():
+                    summary_vi = f"{summary_vi} (Thiếu: {', '.join(clean_missing)})".strip()
+
             return {
                 "ok": True,
                 "provider": provider,
@@ -237,7 +283,9 @@ class VLMVerifier:
                 "confirmed": bool(parsed.get("confirmed", True)),
                 "severity": sev,
                 "confidence": float(parsed.get("confidence", 0.85)),
-                "summary_vi": str(parsed.get("summary_vi", "")).strip(),
+                "helmet_stickers_found": parsed.get("helmet_stickers_found"),
+                "helmet_missing_labels": missing_labels if isinstance(missing_labels, list) else [],
+                "summary_vi": summary_vi,
                 "recommendation_vi": str(parsed.get("recommendation_vi", "")).strip(),
                 "regulation_ref": str(parsed.get("regulation_ref", "")).strip(),
                 "voice_alert_vi": str(parsed.get("voice_alert_vi", "")).strip(),

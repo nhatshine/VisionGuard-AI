@@ -43,6 +43,20 @@ def normalize_class_name(raw_name: str) -> str:
         return "smoke"
 
     # Negative PPE classes (must precede positive substring checks)
+    if any(
+        k in s
+        for k in (
+            "no helmet sticker",
+            "no sticker",
+            "missing sticker",
+            "no label",
+            "no tem",
+            "thieu tem",
+            "unsafe helmet",
+            "substandard helmet",
+        )
+    ):
+        return "no_helmet_sticker"
     if any(k in s for k in ("no hardhat", "no helmet", "without helmet", "without hardhat", "missing helmet")):
         return "no_hardhat"
     if any(k in s for k in ("no safety vest", "no vest", "without vest", "missing vest")):
@@ -53,6 +67,26 @@ def normalize_class_name(raw_name: str) -> str:
         return "no_gloves"
     if any(k in s for k in ("no goggle", "without goggle")):
         return "no_goggles"
+
+    # Positive Helmet Sticker / Safety Label classes (must precede generic hardhat check)
+    if any(
+        k in s
+        for k in (
+            "helmet sticker",
+            "safety sticker",
+            "induction sticker",
+            "reflective strip",
+            "reflective tape",
+            "safety label",
+            "helmet label",
+            "cr stamp",
+            "sticker",
+            "decal",
+            "tem an toan",
+            "tem mu",
+        )
+    ):
+        return "helmet_sticker"
 
     # Positive PPE classes
     if any(k in s for k in ("hardhat", "hard hat", "helmet")):
@@ -192,6 +226,12 @@ class SafetyYOLODetector:
             aux2 = self._get_or_load(str(settings.get("aux_fire_smoke_model", "fire_smoke_yolov8n.pt")))
             if aux2:
                 classes |= (aux2.canonical_set & {"fire", "smoke"})
+        if settings.get("aux_helmet_sticker_enabled", False):
+            hs_name = str(settings.get("aux_helmet_sticker_model", "")).strip()
+            if hs_name and (WEIGHTS_DIR / hs_name).exists():
+                aux3 = self._get_or_load(hs_name)
+                if aux3:
+                    classes |= (aux3.canonical_set & {"helmet_sticker", "no_helmet_sticker"})
         return classes
 
     def _predict_single(
@@ -345,6 +385,24 @@ class SafetyYOLODetector:
                                 imgsz=imgsz,
                                 use_half=use_half,
                                 allowed_keys={"fire", "smoke"},
+                            )
+                        )
+
+            # Specialist 3 (optional): Custom YOLO Helmet Sticker / Safety Label Detector
+            if settings.get("aux_helmet_sticker_enabled", False) and settings.get("check_helmet_stickers", True):
+                hs_name = str(settings.get("aux_helmet_sticker_model", "")).strip()
+                if hs_name and hs_name != primary_loaded.name and (WEIGHTS_DIR / hs_name).exists():
+                    hs_loaded = self._get_or_load(hs_name)
+                    if hs_loaded:
+                        aux_dets.extend(
+                            self._predict_single(
+                                hs_loaded,
+                                frame,
+                                conf=max(0.25, conf - 0.05),
+                                iou=iou,
+                                imgsz=imgsz,
+                                use_half=use_half,
+                                allowed_keys={"helmet_sticker", "no_helmet_sticker"},
                             )
                         )
 
