@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Runtime data (DB, evidence snapshots, uploads) - never commit
+data/safety.db*
+data/snapshots/
+data/uploads/
+
+# Secrets
+.env
+*.key
+
+# Large model weights are downloaded by scripts/download_assets.ps1
+weights/*.pt
+data/samples/*.mp4

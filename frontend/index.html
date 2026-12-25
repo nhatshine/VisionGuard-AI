@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <title>SafeSite AI v2 — An toàn Lao động, PCCC &amp; Thiết bị Công trường</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div id="sr-announcer" aria-live="polite" class="visually-hidden"></div>
+
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z"/>
+          <path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5"/>
+          <path d="M4 15v-3a6 6 0 0 1 6-6h0"/>
+          <path d="M14 6h0a6 6 0 0 1 6 6v3"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="brand-title">SafeSite AI <small>v2</small></h1>
+        <p id="site-subtitle" class="brand-sub">An toàn Lao động • PCCC • Thiết bị • YOLO + VLM</p>
+      </div>
+    </div>
+
+    <div class="topbar-status" aria-label="Trạng thái hệ thống">
+      <span id="badge-gpu" class="status-pill">GPU: --</span>
+      <span id="badge-model" class="status-pill">YOLO: --</span>
+      <span id="badge-vlm" class="status-pill">VLM: --</span>
+      <span id="badge-ws" class="status-pill status-pill--offline"><span class="dot"></span>WS</span>
+    </div>
+
+    <div class="topbar-actions">
+      <button type="button" id="btn-toggle-audio" class="btn btn-ghost" aria-pressed="true">🔊 Loa: Bật</button>
+      <button type="button" id="btn-test-voice" class="btn btn-ghost">🔈 Thử loa</button>
+      <button type="button" id="btn-llm-report" class="btn btn-accent">📋 Báo cáo LLM</button>
+      <button type="button" id="btn-open-settings" class="btn btn-secondary">⚙️ Cài đặt</button>
+      <button type="button" id="btn-theme-toggle" class="btn btn-ghost btn-icon" aria-label="Chuyển giao diện Sáng / Tối">🌓</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid" aria-label="Chỉ số an toàn trực tuyến">
+      <article class="kpi-card">
+        <div class="kpi-label">Tuân thủ PPE trực tuyến</div>
+        <div class="kpi-value-row">
+          <span id="kpi-compliance" class="kpi-value kpi-value--ok">100%</span>
+          <span id="kpi-workers" class="kpi-meta">0 công nhân</span>
+        </div>
+        <div class="progress-track" aria-hidden="true"><div id="kpi-compliance-bar" class="progress-fill" style="width:100%"></div></div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">Vi phạm đã xác nhận</div>
+        <div class="kpi-value-row">
+          <span id="kpi-confirmed" class="kpi-value kpi-value--danger">0</span>
+          <span id="kpi-unack" class="kpi-meta">0 chưa xử lý</span>
+        </div>
+        <div id="kpi-sev-breakdown" class="kpi-sub">Khẩn cấp: 0 • Cao: 0 • TB: 0</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">Ngã cao • Cháy/Khói • Thiết bị</div>
+        <div class="kpi-value-row">
+          <span id="kpi-special" class="kpi-value kpi-value--warn">0</span>
+          <span id="kpi-special-live" class="kpi-meta">Trực tiếp: 0 ngã • 0 cháy/khói</span>
+        </div>
+        <div id="kpi-cat-breakdown" class="kpi-sub">PPE: 0 • Cao: 0 • Cháy: 0 • TB: 0</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">VLM lọc giả &amp; Hiệu năng</div>
+        <div class="kpi-value-row">
+          <span id="kpi-fp" class="kpi-value kpi-value--info">0</span>
+          <span id="kpi-fps" class="kpi-meta">0.0 FPS</span>
+        </div>
+        <div id="kpi-source" class="kpi-sub truncate">Chưa kết nối nguồn</div>
+      </article>
+    </section>
+
+    <!-- Main section tabs -->
+    <div class="main-tabs" focusgroup="tablist nomemory" aria-label="Phân hệ chính">
+      <button type="button" id="tab-monitor" class="main-tab" aria-selected="true" data-main-tab="panel-monitor" focusgroupstart>📹 Giám sát Camera 2×2</button>
+      <button type="button" id="tab-equipment" class="main-tab" aria-selected="false" data-main-tab="panel-equipment">🏗️ An toàn Thiết bị</button>
+    </div>
+
+    <!-- PANEL 1: 2x2 multi-camera monitoring -->
+    <div id="panel-monitor" role="tabpanel" aria-labelledby="tab-monitor" tabindex="0">
+      <section class="workspace-grid">
+        <div class="panel panel-stage">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <h2>Lưới camera giám sát (2×2)</h2>
+              <span id="stream-live-pill" class="live-badge">CHỜ NGUỒN</span>
+            </div>
+            <div class="stage-quick-actions">
+              <button type="button" id="btn-start-grid" class="btn btn-primary">▶ Chạy 4 camera demo</button>
+              <button type="button" id="btn-stop-all" class="btn btn-danger" disabled>⏹ Dừng tất cả</button>
+              <label class="btn btn-secondary btn-sm file-btn">🖼 Kiểm tra ảnh
+                <input type="file" id="input-analyze-image" accept="image/jpeg,image/png,image/webp" hidden>
+              </label>
+              <button type="button" id="btn-sample-img-1" class="btn btn-ghost btn-sm">🧪 Ảnh mẫu</button>
+            </div>
+          </div>
+
+          <div id="cam-grid" class="cam-grid"></div>
+
+          <div id="image-result-bar" class="image-result-bar" hidden>
+            <span id="image-result-text"></span>
+            <button type="button" id="btn-close-image-result" class="btn-close-inline" aria-label="Đóng">✕</button>
+          </div>
+
+          <div class="roi-panel">
+            <div class="roi-toolbar">
+              <div class="roi-toolbar-left">
+                <strong>Vùng nguy hiểm / giàn giáo (ROI) theo từng camera</strong>
+                <span id="roi-draw-hint" class="roi-hint" hidden></span>
+              </div>
+              <div id="roi-draw-controls" class="roi-draw-controls" hidden>
+                <input type="text" id="roi-name-input" class="input input-sm" placeholder="Tên vùng" maxlength="60" aria-label="Tên vùng">
+                <select id="roi-type-select" class="input input-sm" aria-label="Loại vùng ROI">
+                  <option value="restricted">Vùng cấm xâm nhập</option>
+                  <option value="scaffolding_height">Giàn giáo / làm việc trên cao (bắt buộc dây đai)</option>
+                  <option value="crane_danger">Vùng cần cẩu / máy móc</option>
+                  <option value="mandatory_ppe">Khu vực bắt buộc PPE</option>
+                </select>
+                <input type="color" id="roi-color-input" value="#ef4444" aria-label="Màu vùng" class="color-swatch">
+                <button type="button" id="btn-roi-undo" class="btn btn-ghost btn-sm">↩ Hoàn tác</button>
+                <button type="button" id="btn-roi-save" class="btn btn-primary btn-sm">💾 Lưu vùng</button>
+                <button type="button" id="btn-roi-cancel" class="btn btn-ghost btn-sm">Hủy</button>
+              </div>
+            </div>
+            <div id="zones-list" class="zones-list" aria-label="Danh sách vùng ROI"></div>
+          </div>
+        </div>
+
+        <aside class="panel panel-feed" aria-label="Dòng cảnh báo thời gian thực">
+          <div class="panel-header">
+            <h2>Cảnh báo &amp; phân tích VLM</h2>
+            <span id="feed-count" class="count-chip">0</span>
+          </div>
+          <div id="live-feed-list" class="feed-list">
+            <div class="empty-state">
+              <p>Chưa có sự cố nào được ghi nhận.</p>
+              <p class="muted">Bấm <strong>Chạy 4 camera demo</strong> để xem lưới 2×2.</p>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <section class="panel panel-history">
+        <div class="panel-header history-header">
+          <div>
+            <h2 id="violations-table-title">Nhật ký vi phạm &amp; sự cố</h2>
+            <p class="muted">PPE • Dây đai / ngã giàn giáo • Cháy khói • Thiết bị — kèm ảnh bằng chứng, nhận định VLM, QCVN</p>
+          </div>
+          <div class="history-controls">
+            <select id="filter-category" class="input input-sm" aria-label="Lọc theo nhóm">
+              <option value="all">Mọi nhóm</option>
+              <option value="worker_ppe">PPE / Vùng cấm</option>
+              <option value="height_fall">Ngã cao / Dây đai</option>
+              <option value="fire_smoke">Cháy / Khói</option>
+              <option value="equipment">Thiết bị</option>
+            </select>
+            <select id="filter-status" class="input input-sm" aria-label="Lọc theo trạng thái">
+              <option value="all">Mọi trạng thái</option>
+              <option value="confirmed">VLM xác nhận</option>
+              <option value="yolo_only">Chỉ YOLO</option>
+              <option value="pending_vlm">Đang kiểm chứng</option>
+              <option value="false_positive">Báo động giả</option>
+            </select>
+            <select id="filter-severity" class="input input-sm" aria-label="Lọc theo mức độ">
+              <option value="all">Mọi mức độ</option>
+              <option value="critical">Khẩn cấp</option>
+              <option value="high">Cao</option>
+              <option value="medium">Trung bình</option>
+              <option value="low">Thấp</option>
+            </select>
+            <a href="/api/violations/export/csv" class="btn btn-secondary btn-sm" download>⬇ Xuất CSV</a>
+            <button type="button" id="btn-clear-history" class="btn btn-ghost btn-sm">🗑 Xóa log</button>
+          </div>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="violations-table-title" class="table-wrapper">
+          <table class="violations-table">
+            <thead>
+              <tr>
+                <th># / Thời gian / Camera</th><th>Ảnh</th><th>Loại sự cố</th><th>Mức độ</th>
+                <th>Trạng thái</th><th>Nhận định VLM</th><th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="violations-tbody"><tr><td colspan="7" class="table-empty">Chưa có dữ liệu.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- PANEL 2: Equipment safety -->
+    <div id="panel-equipment" role="tabpanel" aria-labelledby="tab-equipment" hidden>
+      <section class="kpi-grid" aria-label="Tổng quan an toàn thiết bị">
+        <article class="kpi-card"><div class="kpi-label">Tổng thiết bị</div>
+          <div class="kpi-value-row"><span id="eq-kpi-total" class="kpi-value">0</span><span id="eq-kpi-valid" class="kpi-meta">0 hợp lệ</span></div></article>
+        <article class="kpi-card"><div class="kpi-label">Sắp hết hạn kiểm định</div>
+          <div class="kpi-value-row"><span id="eq-kpi-expiring" class="kpi-value kpi-value--warn">0</span><span class="kpi-meta">≤ 15 ngày</span></div></article>
+        <article class="kpi-card"><div class="kpi-label">Quá hạn kiểm định</div>
+          <div class="kpi-value-row"><span id="eq-kpi-expired" class="kpi-value kpi-value--danger">0</span><span id="eq-kpi-maint" class="kpi-meta">0 bảo trì/đình chỉ</span></div></article>
+        <article class="kpi-card"><div class="kpi-label">Sự cố thiết bị / Kiểm tra AI</div>
+          <div class="kpi-value-row"><span id="eq-kpi-viol" class="kpi-value kpi-value--info">0</span><span id="eq-kpi-insp" class="kpi-meta">0 phiếu kiểm tra</span></div></article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2 id="equipment-table-title">Sổ đăng ký &amp; kiểm định thiết bị</h2>
+          <div class="history-controls">
+            <button type="button" id="btn-add-equipment" class="btn btn-primary btn-sm">＋ Thêm thiết bị</button>
+          </div>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="equipment-table-title" class="table-wrapper">
+          <table class="violations-table equipment-table">
+            <thead><tr>
+              <th>Mã / Thiết bị</th><th>Nhóm</th><th>Camera</th><th>Người vận hành</th>
+              <th>Hạn kiểm định</th><th>Tình trạng</th><th>Thao tác</th>
+            </tr></thead>
+            <tbody id="equipment-tbody"><tr><td colspan="7" class="table-empty">Đang tải...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Kiểm tra kỹ thuật thiết bị bằng ảnh (YOLO + VLM)</h2>
+          <div class="history-controls">
+            <select id="eq-inspect-target" class="input input-sm" aria-label="Thiết bị cần kiểm tra"></select>
+            <label class="btn btn-secondary btn-sm file-btn">📷 Tải ảnh thiết bị
+              <input type="file" id="input-inspect-equipment" accept="image/jpeg,image/png,image/webp" hidden>
+            </label>
+            <button type="button" id="btn-inspect-sample" class="btn btn-ghost btn-sm">🧪 Ảnh mẫu</button>
+          </div>
+        </div>
+        <div id="inspection-list" class="inspection-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Settings dialog -->
+  <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-dialog-title">
+    <div class="dialog-header">
+      <h1 id="settings-dialog-title" class="dialog-title">⚙️ Cài đặt hệ thống</h1>
+      <button type="button" class="btn btn-ghost btn-icon" data-close-dialog="settings-dialog" aria-label="Đóng">✕</button>
+    </div>
+    <form id="settings-form" class="dialog-form" novalidate>
+      <div class="dialog-body">
+        <div class="settings-tabs" role="tablist" aria-label="Nhóm cài đặt">
+          <button type="button" class="tab-btn is-active" data-tab="tab-yolo" role="tab" aria-selected="true">🎯 YOLO &amp; Quy tắc</button>
+          <button type="button" class="tab-btn" data-tab="tab-vlm" role="tab" aria-selected="false">🧠 VLM / LLM</button>
+          <button type="button" class="tab-btn" data-tab="tab-alerts" role="tab" aria-selected="false">🔔 Kênh cảnh báo</button>
+        </div>
+
+        <div id="tab-yolo" class="tab-panel is-active">
+          <div class="form-grid">
+            <div class="field"><label for="set-site-name">Tên công trường</label>
+              <input type="text" id="set-site-name" required class="input" data-error="err-site-name">
+              <div id="err-site-name" class="error-msg"><span role="img" aria-label="Lỗi">❌</span> Vui lòng nhập tên công trường.</div></div>
+            <div class="field"><label for="set-yolo-model">Model YOLO chính (PPE + máy móc)</label>
+              <select id="set-yolo-model" class="input"></select></div>
+            <div class="field"><label for="set-aux-fall-model">Model ngã giàn giáo / dây đai</label>
+              <select id="set-aux-fall-model" class="input"></select></div>
+            <div class="field"><label for="set-aux-fire-model">Model cháy / khói</label>
+              <select id="set-aux-fire-model" class="input"></select></div>
+            <div class="field"><label for="set-conf">Ngưỡng tin cậy (0.15–0.90)</label>
+              <input type="number" id="set-conf" min="0.15" max="0.90" step="0.05" required class="input" data-error="err-conf">
+              <div id="err-conf" class="error-msg"><span role="img" aria-label="Lỗi">❌</span> Nhập từ 0.15 đến 0.90.</div></div>
+            <div class="field"><label for="set-fire-conf">Ngưỡng cháy / khói (0.25–0.90)</label>
+              <input type="number" id="set-fire-conf" min="0.25" max="0.90" step="0.05" required class="input" data-error="err-fire-conf">
+              <div id="err-fire-conf" class="error-msg"><span role="img" aria-label="Lỗi">❌</span> Nhập từ 0.25 đến 0.90.</div></div>
+            <div class="field"><label for="set-hyst-win">Cửa sổ xác nhận (frame)</label>
+              <input type="number" id="set-hyst-win" min="1" max="30" required class="input" data-error="err-hyst-win">
+              <div id="err-hyst-win" class="error-msg"><span role="img" aria-label="Lỗi">❌</span> Nhập từ 1 đến 30.</div></div>
+            <div class="field"><label for="set-hyst-hits">Số frame tối thiểu</label>
+              <input type="number" id="set-hyst-hits" min="1" max="30" required class="input" data-error="err-hyst-hits">
+              <div id="err-hyst-hits" class="error-msg"><span role="img" aria-label="Lỗi">❌</span> Nhập từ 1 đến 30.</div></div>
+            <div class="field"><label for="set-cooldown">Giãn cách cảnh báo lặp (giây)</label>
+              <input type="number" id="set-cooldown" min="3" max="300" required class="input" data-error="err-cooldown">
+              <div id="err-cooldown" class="error-msg"><span role="img" aria-label="Lỗi">❌</span> Nhập từ 3 đến 300.</div></div>
+            <div class="field"><label for="set-mach-buf">Biên vùng nguy hiểm máy móc (0.1–1.0)</label>
+              <input type="number" id="set-mach-buf" min="0.1" max="1.0" step="0.05" required class="input" data-error="err-mach-buf">
+              <div id="err-mach-buf" class="error-msg"><span role="img" aria-label="Lỗi">❌</span> Nhập từ 0.1 đến 1.0.</div></div>
+          </div>
+          <fieldset class="checkbox-group">
+            <legend>Hạng mục giám sát</legend>
+            <label class="check-item"><input type="checkbox" id="set-chk-hardhat"> Thiếu mũ bảo hộ</label>
+            <label class="check-item"><input type="checkbox" id="set-chk-vest"> Thiếu áo phản quang</label>
+            <label class="check-item"><input type="checkbox" id="set-chk-mask"> Thiếu khẩu trang</label>
+            <label class="check-item"><input type="checkbox" id="set-chk-harness"> Thiếu dây đai an toàn (trên cao / giàn giáo)</label>
+            <label class="check-item"><input type="checkbox" id="set-chk-fall"> Ngã giàn giáo / té ngã</label>
+            <label class="check-item"><input type="checkbox" id="set-chk-fire"> Cháy / khói</label>
+            <label class="check-item"><input type="checkbox" id="set-chk-roi"> Xâm nhập vùng cấm (ROI)</label>
+            <label class="check-item"><input type="checkbox" id="set-chk-machinery"> Đứng gần máy móc / xe cơ giới</label>
+            <label class="check-item"><input type="checkbox" id="set-chk-eq-unsafe"> Thiết bị quá hạn kiểm định đang vận hành</label>
+            <label class="check-item"><input type="checkbox" id="set-chk-eq-barricade"> Thiết bị thiếu cọc tiêu / rào chắn</label>
+          </fieldset>
+        </div>
+
+        <div id="tab-vlm" class="tab-panel">
+          <div class="checkbox-group">
+            <label class="check-item"><input type="checkbox" id="set-vlm-enabled"> Bật VLM kiểm chứng hình ảnh</label>
+            <label class="check-item"><input type="checkbox" id="set-vlm-filter-fp"> Tự động lọc báo động giả khi VLM bác bỏ</label>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label for="set-vlm-provider">Nhà cung cấp</label>
+              <select id="set-vlm-provider" class="input">
+                <option value="ollama">Ollama Local</option>
+                <option value="openai">OpenAI / tương thích</option>
+                <option value="gemini">Google Gemini</option>
+              </select></div>
+            <div class="field"><label for="set-vlm-timeout">Thời gian chờ tối đa (giây)</label>
+              <input type="number" id="set-vlm-timeout" min="5" max="180" required class="input"></div>
+          </div>
+          <div class="provider-box" data-provider-box="ollama">
+            <h3>Ollama Local</h3>
+            <div class="form-grid">
+              <div class="field"><label for="set-ollama-url">Base URL</label>
+                <input type="url" id="set-ollama-url" class="input" data-error="err-ollama-url">
+                <div id="err-ollama-url" class="error-msg"><span role="img" aria-label="Lỗi">❌</span> Nhập URL hợp lệ.</div></div>
+              <div class="field"><label for="set-ollama-model">Model (hỗ trợ Vision)</label>
+                <input type="text" id="set-ollama-model" list="ollama-models-datalist" class="input">
+                <datalist id="ollama-models-datalist"></datalist></div>
+            </div>
+            <label class="check-item"><input type="checkbox" id="set-ollama-think"> Bật suy luận sâu (chậm hơn)</label>
+          </div>
+          <div class="provider-box" data-provider-box="openai">
+            <h3>OpenAI / tương thích</h3>
+            <div class="form-grid">
+              <div class="field"><label for="set-openai-url">Base URL</label><input type="url" id="set-openai-url" class="input"></div>
+              <div class="field"><label for="set-openai-model">Model Vision</label><input type="text" id="set-openai-model" class="input"></div>
+              <div class="field field-full"><label for="set-openai-key">API Key</label><input type="password" id="set-openai-key" class="input" autocomplete="off"></div>
+            </div>
+          </div>
+          <div class="provider-box" data-provider-box="gemini">
+            <h3>Google Gemini</h3>
+            <div class="form-grid">
+              <div class="field"><label for="set-gemini-model">Model</label><input type="text" id="set-gemini-model" class="input"></div>
+              <div class="field"><label for="set-gemini-key">API Key</label><input type="password" id="set-gemini-key" class="input" autocomplete="off"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-alerts" class="tab-panel">
+          <div class="checkbox-group">
+            <label class="check-item"><input type="checkbox" id="set-ui-sound"> Còi báo động trên trình duyệt</label>
+            <label class="check-item"><input type="checkbox" id="set-ui-tts"> Đọc cảnh báo tiếng Việt (TTS)</label>
+          </div>
+          <div class="provider-box">
+            <div class="provider-box-head">
+              <label class="check-item"><input type="checkbox" id="set-tg-enabled"> <strong>Telegram Bot</strong></label>
+              <button type="button" class="btn btn-secondary btn-sm btn-test-channel" data-channel="telegram">Gửi thử</button>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label for="set-tg-token">Bot Token</label><input type="password" id="set-tg-token" class="input" autocomplete="off"></div>
+              <div class="field"><label for="set-tg-chat">Chat ID</label><input type="text" id="set-tg-chat" class="input"></div>
+            </div>
+          </div>
+          <div class="provider-box">
+            <div class="provider-box-head">
+              <label class="check-item"><input type="checkbox" id="set-wh-enabled"> <strong>Webhook (Zalo / Slack / Teams / Discord)</strong></label>
+              <button type="button" class="btn btn-secondary btn-sm btn-test-channel" data-channel="webhook">Gửi thử</button>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label for="set-wh-url">Webhook URL</label>
+                <input type="url" id="set-wh-url" class="input" data-error="err-wh-url">
+                <div id="err-wh-url" class="error-msg"><span role="img" aria-label="Lỗi">❌</span> Nhập URL http(s) hợp lệ.</div></div>
+              <div class="field"><label for="set-wh-secret">Secret (tùy chọn)</label><input type="password" id="set-wh-secret" class="input" autocomplete="off"></div>
+            </div>
+          </div>
+          <div class="provider-box">
+            <div class="provider-box-head">
+              <label class="check-item"><input type="checkbox" id="set-email-enabled"> <strong>Email SMTP</strong></label>
+              <button type="button" class="btn btn-secondary btn-sm btn-test-channel" data-channel="email">Gửi thử</button>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label for="set-smtp-host">SMTP Host</label><input type="text" id="set-smtp-host" class="input"></div>
+              <div class="field"><label for="set-smtp-port">SMTP Port</label><input type="number" id="set-smtp-port" class="input" min="1" max="65535"></div>
+              <div class="field"><label for="set-smtp-user">Email gửi</label>
+                <input type="email" id="set-smtp-user" class="input" data-error="err-smtp-user">
+                <div id="err-smtp-user" class="error-msg"><span role="img" aria-label="Lỗi">❌</span> Nhập đúng định dạng email.</div></div>
+              <div class="field"><label for="set-smtp-pass">Mật khẩu ứng dụng</label><input type="password" id="set-smtp-pass" class="input" autocomplete="off"></div>
+              <div class="field field-full"><label for="set-email-to">Email nhận (cách nhau bởi dấu phẩy)</label><input type="text" id="set-email-to" class="input"></div>
+            </div>
+          </div>
+          <div id="alert-test-result" class="inline-feedback" hidden></div>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog="settings-dialog">Đóng</button>
+        <button type="submit" class="btn btn-primary" autofocus>💾 Lưu cấu hình</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Equipment add/edit dialog -->
+  <dialog id="equipment-dialog" closedby="any" aria-labelledby="equipment-dialog-title">
+    <div class="dialog-header">
+      <h1 id="equipment-dialog-title" class="dialog-title">Thiết bị</h1>
+      <button type="button" class="btn btn-ghost btn-icon" data-close-dialog="equipment-dialog" aria-label="Đóng">✕</button>
+    </div>
+    <form id="equipment-form" class="dialog-form" novalidate>
+      <div class="dialog-body">
+        <div class="form-grid">
+          <div class="field"><label for="eq-code">Mã thiết bị</label>
+            <input type="text" id="eq-code" required maxlength="32" class="input" data-error="err-eq-code">
+            <div id="err-eq-code" class="error-msg"><span role="img" aria-label="Lỗi">❌</span> Nhập mã thiết bị (vd: TB-CT-01).</div></div>
+          <div class="field"><label for="eq-name">Tên thiết bị</label>
+            <input type="text" id="eq-name" required maxlength="120" class="input" data-error="err-eq-name">
+            <div id="err-eq-name" class="error-msg"><span role="img" aria-label="Lỗi">❌</span> Nhập tên thiết bị.</div></div>
+          <div class="field"><label for="eq-category">Nhóm thiết bị</label><select id="eq-category" class="input"></select></div>
+          <div class="field"><label for="eq-slot">Camera giám sát</label>
+            <select id="eq-slot" class="input"><option value="1">CAM-01</option><option value="2">CAM-02</option><option value="3">CAM-03</option><option value="4">CAM-04</option></select></div>
+          <div class="field"><label for="eq-serial">Số hiệu / biển số</label><input type="text" id="eq-serial" class="input"></div>
+          <div class="field"><label for="eq-radius">Bán kính an toàn (m)</label><input type="number" id="eq-radius" min="0.5" max="100" step="0.5" value="5" class="input"></div>
+          <div class="field"><label for="eq-operator">Người vận hành</label><input type="text" id="eq-operator" class="input"></div>
+          <div class="field"><label for="eq-cert">Chứng chỉ vận hành</label><input type="text" id="eq-cert" class="input"></div>
+          <div class="field"><label for="eq-last">Ngày kiểm định gần nhất</label><input type="date" id="eq-last" class="input"></div>
+          <div class="field"><label for="eq-next">Hạn kiểm định tiếp theo</label>
+            <input type="date" id="eq-next" required class="input" data-error="err-eq-next">
+            <div id="err-eq-next" class="error-msg"><span role="img" aria-label="Lỗi">❌</span> Chọn hạn kiểm định.</div></div>
+          <div class="field"><label for="eq-status">Trạng thái</label>
+            <select id="eq-status" class="input"><option value="active">Đang hoạt động</option><option value="maintenance">Bảo trì</option><option value="suspended">Đình chỉ</option></select></div>
+          <div class="field field-full"><label for="eq-notes">Ghi chú</label><input type="text" id="eq-notes" class="input"></div>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog="equipment-dialog">Hủy</button>
+        <button type="submit" class="btn btn-primary" autofocus>💾 Lưu thiết bị</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="incident-dialog" closedby="any" aria-labelledby="incident-dialog-title">
+    <div class="dialog-header">
+      <h1 id="incident-dialog-title" class="dialog-title">Chi tiết sự cố</h1>
+      <button type="button" class="btn btn-ghost btn-icon" data-close-dialog="incident-dialog" aria-label="Đóng">✕</button>
+    </div>
+    <div id="incident-dialog-content" class="dialog-body"></div>
+  </dialog>
+
+  <dialog id="inspection-dialog" closedby="any" aria-labelledby="inspection-dialog-title">
+    <div class="dialog-header">
+      <h1 id="inspection-dialog-title" class="dialog-title">Phiếu kiểm tra thiết bị</h1>
+      <button type="button" class="btn btn-ghost btn-icon" data-close-dialog="inspection-dialog" aria-label="Đóng">✕</button>
+    </div>
+    <div id="inspection-dialog-content" class="dialog-body"></div>
+  </dialog>
+
+  <dialog id="report-dialog" closedby="any" aria-labelledby="report-dialog-title">
+    <div class="dialog-header">
+      <h1 id="report-dialog-title" class="dialog-title">📋 Báo cáo an toàn ca trực (LLM)</h1>
+      <button type="button" class="btn btn-ghost btn-icon" data-close-dialog="report-dialog" aria-label="Đóng">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div id="report-meta" class="muted" style="margin-bottom:.75rem"></div>
+      <div id="report-output" class="report-content">Đang tổng hợp...</div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" id="btn-copy-report" class="btn btn-secondary">📋 Sao chép</button>
+      <button type="button" id="btn-regen-report" class="btn btn-accent">🔄 Tạo lại</button>
+      <button type="button" class="btn btn-primary" data-close-dialog="report-dialog" autofocus>Đóng</button>
+    </div>
+  </dialog>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
