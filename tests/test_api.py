@@ -1,4 +1,4 @@
-"""Integration tests for SafeSite AI FastAPI endpoints."""
+"""Integration tests for VisionGuard AI FastAPI endpoints."""
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
@@ -67,4 +67,4 @@ def test_root_html_served():
     with TestClient(app) as client:
         r = client.get("/")
         assert r.status_code == 200
-        assert "SafeSite AI" in r.text
+        assert "VisionGuard AI" in r.text

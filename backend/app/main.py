@@ -1,4 +1,4 @@
-"""FastAPI application entrypoint for SafeSite AI v2.0:
+"""FastAPI application entrypoint for VisionGuard AI v2.0:
 - 4-Camera Simultaneous RTSP/Video/Webcam 2x2 Grid Monitoring
 - PPE, Scaffolding Fall, Safety Harness, Fire & Smoke Detection
 - Dedicated Equipment Safety Registry & VLM Equipment Technical Inspection
@@ -45,16 +45,16 @@ manager = StreamManager(db)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     manager.attach_event_loop(asyncio.get_running_loop())
-    logger.info("SafeSite AI v2.0 started on %s (%s)", manager.detector.device, manager.detector.gpu_name)
+    logger.info("VisionGuard AI v2.0 started on %s (%s)", manager.detector.device, manager.detector.gpu_name)
     try:
         yield
     finally:
         manager.stop_all_streams()
-        logger.info("SafeSite AI stopped cleanly")
+        logger.info("VisionGuard AI stopped cleanly")
 
 
 app = FastAPI(
-    title="SafeSite AI v2.0 — Hệ thống Cảnh báo ATLĐ, PCCC & An toàn Thiết bị Công trường",
+    title="VisionGuard AI v2.0 — Hệ thống Cảnh báo ATLĐ, PCCC & An toàn Thiết bị Công trường",
     version="2.0.0",
     lifespan=lifespan,
 )

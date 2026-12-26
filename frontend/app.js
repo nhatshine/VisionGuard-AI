@@ -1,4 +1,4 @@
-/* SafeSite AI v2 — Frontend: 2x2 multi-camera grid, per-camera ROI editor, equipment safety tab. */
+/* VisionGuard AI v2 — Frontend: 2x2 multi-camera grid, per-camera ROI editor, equipment safety tab. */
 (() => {
   'use strict';
 
@@ -832,7 +832,7 @@
       const lbl = $('#audio-btn-label');
       if (lbl) lbl.textContent = state.audioEnabled ? 'Loa: Bật' : 'Loa: Tắt';
     });
-    $('#btn-test-voice').addEventListener('click', () => { state.lastSpokenAt = 0; siren('high'); speak('Cảnh báo an toàn! Hệ thống SafeSite AI đang hoạt động bình thường.'); });
+    $('#btn-test-voice').addEventListener('click', () => { state.lastSpokenAt = 0; siren('high'); speak('Cảnh báo an toàn! Hệ thống VisionGuard AI đang hoạt động bình thường.'); });
 
     // main navigation tabs
     const tabs = $$('.main-tab');

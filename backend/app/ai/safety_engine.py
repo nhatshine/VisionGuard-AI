@@ -324,7 +324,7 @@ class SafetyRulesEngine:
         settings: dict[str, Any],
         model_classes: set[str],
         unsafe_slot_equipment: list[dict[str, Any]] | None = None,
-        camera_label: str = "SafeSite AI",
+        camera_label: str = "VisionGuard AI",
         use_temporal: bool = True,
         fps: float = 0.0,
     ) -> FrameAnalysis:

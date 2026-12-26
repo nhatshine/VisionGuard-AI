@@ -1,1 +1,1 @@
-"""SafeSite AI - Construction Site Safety Monitoring System."""
+"""VisionGuard AI - Construction Site Safety Monitoring System."""

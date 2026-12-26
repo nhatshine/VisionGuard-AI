@@ -16,7 +16,7 @@ from .config import DB_PATH, DEFAULT_CAMERA_SLOTS, DEFAULT_SETTINGS, VIOLATION_M
 
 
 class SafetyDatabase:
-    """Thread-safe SQLite database wrapper for SafeSite AI."""
+    """Thread-safe SQLite database wrapper for VisionGuard AI."""
 
     def __init__(self, db_path: Path = DB_PATH) -> None:
         self.db_path = Path(db_path)

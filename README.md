@@ -1,8 +1,8 @@
-# SafeSite AI v2 — Giám sát An toàn Lao động, PCCC & An toàn Thiết bị Công trường (YOLO + VLM/LLM)
+# VisionGuard AI v2 — Giám sát An toàn Lao động, PCCC & An toàn Thiết bị Công trường (YOLO + VLM/LLM)
 
-> Bản fork từ [chaulecle16/VisionCON](https://github.com/chaulecle16/VisionCON). [Xem bản demo trên portfolio](https://nhatshine.github.io/projects/safesite-ai/).
+> Bản fork từ [chaulecle16/VisionCON](https://github.com/chaulecle16/VisionCON). [Xem bản demo trên portfolio](https://nhatshine.github.io/projects/visionguard-ai/).
 
-![SafeSite AI chạy bốn luồng video mẫu](safesite-demo.jpg)
+![VisionGuard AI chạy bốn luồng video mẫu](visionguard-demo.jpg)
 
 ### Chạy thử trên CPU
 

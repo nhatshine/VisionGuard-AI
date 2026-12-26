@@ -1,4 +1,4 @@
-"""Unit tests for SafeSite AI rules engine, class normalization, ROI, machinery proximity, and DB."""
+"""Unit tests for VisionGuard AI rules engine, class normalization, ROI, machinery proximity, and DB."""
 from __future__ import annotations
 
 import numpy as np

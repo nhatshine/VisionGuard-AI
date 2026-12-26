@@ -1,4 +1,4 @@
-# SafeSite AI - Construction Workplace Safety (YOLO + VLM/LLM)
+# VisionGuard AI - Construction Workplace Safety (YOLO + VLM/LLM)
 # For NVIDIA RTX 50-series / Blackwell (CUDA 12.8), install PyTorch first:
 # pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 

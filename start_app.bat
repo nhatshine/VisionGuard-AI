@@ -7,7 +7,7 @@ if not exist "%PY%" (
     set PY=python
 )
 echo ===============================================================
-echo   SafeSite AI - He thong Canh bao An toan Lao dong Cong truong
+echo   VisionGuard AI - He thong Canh bao An toan Lao dong Cong truong
 echo   Dang khoi dong tai http://127.0.0.1:8000
 echo ===============================================================
 start "" http://127.0.0.1:8000

@@ -97,11 +97,11 @@ class AlertDispatcher:
             "violation_types": ["NO_HARDHAT"],
             "severity": "high",
             "roi_name": "Khu vực thử nghiệm",
-            "vlm_summary": "Tin nhắn kiểm tra kênh cảnh báo từ hệ thống SafeSite AI (YOLO + VLM).",
+            "vlm_summary": "Tin nhắn kiểm tra kênh cảnh báo từ hệ thống VisionGuard AI (YOLO + VLM).",
             "vlm_recommendation": "Hệ thống đã kết nối thành công và sẵn sàng phát cảnh báo thực tế.",
             "vlm_regulation": "QCVN 18:2021/BXD",
         }
-        msg = format_violation_message(sample_violation, str(settings.get("site_name", "SafeSite AI")))
+        msg = format_violation_message(sample_violation, str(settings.get("site_name", "VisionGuard AI")))
         try:
             if channel == "telegram":
                 await self._send_telegram(settings, msg, None)
@@ -185,7 +185,7 @@ class AlertDispatcher:
         def _blocking_send() -> None:
             msg = MIMEMultipart()
             sev = SEVERITY_VI.get(violation.get("severity", "high"), "MỨC CAO")
-            msg["Subject"] = f"[SafeSite AI] Cảnh báo ATLĐ ({sev}) - {violation.get('camera_name', '')}"
+            msg["Subject"] = f"[VisionGuard AI] Cảnh báo ATLĐ ({sev}) - {violation.get('camera_name', '')}"
             msg["From"] = user
             msg["To"] = to_addr
             html_body = (
