@@ -1,5 +1,16 @@
 # SafeSite AI v2 — Giám sát An toàn Lao động, PCCC & An toàn Thiết bị Công trường (YOLO + VLM/LLM)
 
+> Bản fork từ [chaulecle16/VisionCON](https://github.com/chaulecle16/VisionCON). [Xem bản demo trên portfolio](https://nhatshine.github.io/projects/safesite-ai/).
+
+![SafeSite AI chạy bốn luồng video mẫu](safesite-demo.jpg)
+
+### Chạy thử trên CPU
+
+Ảnh chụp từ chế độ **Chạy 4 camera demo**. Hai video mẫu được phát lệch thời điểm để tạo bốn luồng. Cấu hình dùng `ppe_construction_n.pt` với kích thước đầu vào 480, bật mô hình té ngã và cháy khói, tắt VLM và thông báo bên ngoài. Giao diện nhận cập nhật qua WebSocket.
+
+Bộ kiểm thử tự động đạt 29/29 với `python -m pytest -q`. Các cảnh báo trong ảnh là dự đoán của hệ thống trên video mẫu, chưa được đối chiếu với nhãn thực tế.
+
+
 Ứng dụng Web giám sát an toàn công trường thời gian thực: **YOLO nhiều mô hình + theo dõi đối tượng + VLM/LLM kiểm chứng giảm báo động giả + cảnh báo đa kênh**, tiếng Việt, tham chiếu QCVN 18:2021/BXD.
 
 ## Tính năng
